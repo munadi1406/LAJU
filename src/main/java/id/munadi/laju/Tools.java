@@ -1,0 +1,72 @@
+package id.munadi.laju;
+import android.app.*;
+import android.content.*;
+import android.net.*;
+import android.widget.*;
+import org.json.*;
+import java.io.*;
+import java.util.*;
+import static id.munadi.laju.Worker.*;
+class Tools {
+ static android.widget.ImageView wordmark(android.content.Context a){android.widget.ImageView v=new android.widget.ImageView(a);v.setImageResource(a.getResources().getIdentifier("axelia_full","drawable",a.getPackageName()));v.setAdjustViewBounds(true);v.setBackgroundColor(0xfff7f8fa);int pad=(int)(20*a.getResources().getDisplayMetrics().density);v.setPadding(pad,pad,pad,pad);v.setContentDescription("AXELIA");return v;}
+ final Main a;
+ Tools(Main owner){a=owner;}
+ void menu(){
+  String[] labels={"Statistik unduhan","Ruang privat","Ekspor daftar dan pengaturan","Impor cadangan","Hentikan audio","Pengaturan","Diagnostik","Tentang Laju by Axelia"};
+  new AlertDialog.Builder(a).setTitle("Alat Laju").setItems(labels,(d,i)->{
+   if(i==0)stats();
+   if(i==1)a.locker.show();
+   if(i==2)new AlertDialog.Builder(a).setTitle("Ekspor JSON").setMessage("Berkas berisi URL lengkap termasuk token akses. Simpan secara pribadi. Isi file, bookmark dan salinan privat tidak disertakan.").setPositiveButton("Ekspor",(b,k)->a.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"Laju.json"),92)).setNegativeButton("Batal",null).show();
+   if(i==3)a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),93);
+   if(i==4)a.stopService(new Intent(a,Audio.class));
+   if(i==5)a.settings();
+   if(i==6)new Diagnostics(a).show();
+   if(i==7)new AlertDialog.Builder(a).setTitle("LAJU by Axelia • 24.2").setView(wordmark(a)).setMessage("Download. Convert. Manage.\n\nFile diproses di perangkat. Browser dan pengunduh menggunakan internet.\n\nFFmpegKit 6.1.1 • FFmpeg • AdAway").setPositiveButton("Tutup",null).setNeutralButton("Lisensi",(dialog,k)->{
+    try(java.util.Scanner in=new java.util.Scanner(a.getAssets().open("NOTICE.txt")).useDelimiter("\\A")){
+     new AlertDialog.Builder(a).setTitle("Komponen").setMessage(in.next()).setPositiveButton("OK",null).show();
+    }catch(Exception ignored){}
+   }).show();
+  }).show();
+ }
+ void stats(){
+  Calendar c=Calendar.getInstance();c.set(Calendar.HOUR_OF_DAY,0);c.set(Calendar.MINUTE,0);c.set(Calendar.SECOND,0);c.set(Calendar.MILLISECOND,0);
+  long today=c.getTimeInMillis();c.set(Calendar.DAY_OF_MONTH,1);
+  long day=0,month=0,total=0;int count=0;
+  for(Job j:jobs)if(DONE.equals(j.state)){count++;total+=j.n;if(j.finished>=today)day+=j.n;if(j.finished>=c.getTimeInMillis())month+=j.n;}
+  new AlertDialog.Builder(a).setTitle("Statistik unduhan").setMessage("Hari ini     "+a.size(day)+"\nBulan ini   "+a.size(month)+"\nSemua      "+a.size(total)+" • "+count+" file\n\nUkuran file selesai dalam riwayat. Waktu selesai dicatat mulai v18. Pemakaian kuota bisa berbeda.").setPositiveButton("Tutup",null).show();
+ }
+ void toast(String text){a.runOnUiThread(()->Toast.makeText(a,text,1).show());}
+ void write(Uri uri){
+  try{
+   JSONObject obj=new JSONObject();obj.put("format","Laju18");
+   JSONArray links=new JSONArray();
+   for(Job j:jobs)if(!j.url.startsWith("local://"))links.put(j.url);
+   obj.put("urls",links);obj.put("connections",a.prefs.getInt("connections",4));obj.put("files",a.prefs.getInt("files",1));
+   obj.put("limit",a.prefs.getInt("limit",0));obj.put("wifi",a.prefs.getBoolean("wifi",false));obj.put("auto",a.prefs.getBoolean("auto",true));obj.put("dark",a.dark);
+   byte[] data=obj.toString().getBytes("UTF-8");
+   if(data.length>4000000){toast("Daftar melebihi 4 MB");return;}
+   new Thread(()->{try(OutputStream out=a.getContentResolver().openOutputStream(uri,"wt")){out.write(data);toast("Cadangan disimpan");}catch(Exception e){toast("Gagal menulis cadangan");}}).start();
+  }catch(Exception e){toast("Ekspor gagal");}
+ }
+ void read(Uri uri){
+  new Thread(()->{
+   try(InputStream in=a.getContentResolver().openInputStream(uri)){
+    ByteArrayOutputStream buf=new ByteArrayOutputStream();byte[] bytes=new byte[8192];int n;
+    while((n=in.read(bytes))!=-1){if(buf.size()+n>4000000)throw new IOException();buf.write(bytes,0,n);}
+    JSONObject obj=new JSONObject(buf.toString("UTF-8"));
+    if(!"Laju18".equals(obj.getString("format")))throw new IOException();
+    JSONArray urls=obj.getJSONArray("urls");Set<String> set=new LinkedHashSet<>();
+    for(int i=0;i<urls.length();i++){String url=urls.getString(i);if(Smart.valid(url))set.add(url);}
+    a.runOnUiThread(()->{
+     if(a.isFinishing()||a.isDestroyed())return;
+     for(Job j:jobs)set.remove(j.url);
+     new AlertDialog.Builder(a).setTitle("Pulihkan "+set.size()+" URL baru?").setMessage("Tugas dipulihkan dalam kondisi dijeda. Pengaturan tema, Wi-Fi, pemulihan otomatis, batas laju dan jumlah koneksi akan diganti.").setNegativeButton("Batal",null).setPositiveButton("Pulihkan",(d,i)->{
+      for(String url:set){Job j=new Job(a,url,a.safeName(url),UUID.randomUUID().toString());j.state=PAUSE;jobs.add(j);}
+      a.prefs.edit().putInt("connections",Math.min(16,Math.max(1,obj.optInt("connections",4)))).putInt("files",Math.min(3,Math.max(1,obj.optInt("files",1)))).putInt("limit",Math.min(4096,Math.max(0,obj.optInt("limit",0)))).putBoolean("wifi",obj.optBoolean("wifi",true)).putBoolean("auto",obj.optBoolean("auto",true)).putBoolean("dark",obj.optBoolean("dark",true)).apply();
+      persist(a);a.recreate();
+     }).show();
+    });
+   }catch(Exception e){toast("Cadangan tidak valid atau melebihi 4 MB");}
+  }).start();
+ }
+}

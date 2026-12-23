@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+<application android:allowBackup="false" android:label="Laju by Axelia" android:extractNativeLibs="true" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+<activity android:name="id.munadi.laju.PrivateBrowser" android:process=":privateweb" android:exported="false"/>
+<activity android:name="id.munadi.laju.Player" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:resizeableActivity="true" android:supportsPictureInPicture="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
+<activity android:name="id.munadi.laju.Browser" android:exported="false"/>
+<service android:name="id.munadi.laju.Timed" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
+<service android:name="id.munadi.laju.Audio" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+<receiver android:name="id.munadi.laju.Boot" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
+<service android:name="id.munadi.laju.Convert" android:exported="false" android:foregroundServiceType="dataSync"/>
+<service android:name="id.munadi.laju.Worker" android:exported="false" android:foregroundServiceType="dataSync"/>
+<activity android:name="id.munadi.laju.Main" android:theme="@style/Launch" android:exported="true" android:launchMode="singleTop">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+<intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+</activity></application></manifest>
