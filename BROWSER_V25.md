@@ -33,8 +33,14 @@ stable app. No data migration or signing key is included.
 
 Use JDK 17+, Gradle 9.6.0, Android SDK platform 37.2, and compatible Android
 Gradle Plugin 9.4.0. Download prerequisites via Android Studio SDK Manager.
-From repository root, run `gradle assembleDebug`. The beta package uses a
-local debug key, not the original distribution key. Do not upload keystores,
+From repository root, run `gradle assembleDebug` for ARM64, ARMv7 and x86_64.
+For a smaller phone APK use `gradle -PphoneOnly assembleDebug` (ARM64 and ARMv7).
+The beta package uses a local debug key, not the original distribution key.
+
+The native libraries use Gradle legacy JNI packaging to retain native extraction
+without the deprecated manifest attribute. Both build configurations completed
+with AGP 9.4.0, Gradle 9.6.0 and SDK 37.2; phone APK signature and library
+contents were verified. No physical-device test has been performed. Do not upload keystores,
 passwords, or APKs publicly until the third-party source audit is complete.
 
 ## Regression and device acceptance
