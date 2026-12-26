@@ -57,7 +57,7 @@ class Dashboard {
   icon(wrap,id,a.body,24);wrap.setOnClickListener(v->run.run());
  }
  void go(int which){
-  if(which==1){a.startActivity(new Intent(a,Browser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));return;}
+  if(which==1){a.startActivity(new Intent(a,GeckoBrowser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));return;}
   page=which;a.resetSearch();a.filter=which==4?2:0;a.sort=0;
   top.removeAllViews();root.removeAllViews();a.home.scrollTo(0,0);
   nav(a,bottom,page,a.body,a.blue,this::go);

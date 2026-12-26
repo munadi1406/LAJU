@@ -1,6 +1,8 @@
 # Laju by Axelia
 
-Android 10+ • Versi 24.3 • GPL-3.0-only
+Android 10+ • Versi 25.0-beta01 (branch pengembangan) • GPL-3.0-only
+
+**Eksperimental: Browser GeckoView.** Versi stabil 24.3 tetap di branch main. Lihat [rencana migrasi, build dan uji perangkat](BROWSER_V25.md).
 
 Aplikasi Android untuk mengunduh, menjelajah web, mengonversi dan mengelola file.
 
@@ -88,7 +90,7 @@ Ruang privat memerlukan autentikasi perangkat untuk menyimpan atau mengekspor sa
 Ekspor JSON menyimpan URL lengkap, termasuk kemungkinan token, serta preferensi utama tanpa isi berkas, bookmark, metadata progres atau salinan privat. Jaga file ini tetap pribadi. Impor menambahkan tautan baru sebagai tugas dijeda dan mengganti pengaturan yang disertakan. Batas 4 MB.
 
 ## Membangun aplikasi
-Gunakan Android Studio, Android SDK 35, JDK 17 dan Gradle 8.9 lokal. Jalankan gradle assembleDebug pada root proyek. Paket sumber tidak memuat kunci pribadi penandatangan atau Gradle wrapper. APK yang dibangun sendiri perlu kunci yang sama untuk mengganti APK distribusi. Gunakan perangkat uji terpisah atau applicationId berbeda untuk pengembangan.
+Untuk branch beta ini gunakan Android SDK 37.2, JDK 17+ dan Gradle 9.6.0 (lihat BROWSER_V25.md). Jalankan gradle assembleDebug pada root proyek. Paket sumber tidak memuat kunci pribadi penandatangan atau Gradle wrapper. APK yang dibangun sendiri perlu kunci yang sama untuk mengganti APK distribusi. Gunakan perangkat uji terpisah atau applicationId berbeda untuk pengembangan.
 
 ## Uji JVM
 Jalankan bash verify.sh dengan JDK 17. Jika ingin menguji parser daftar domain secara lokal, tambahkan lokasi hosts.txt AdAway sebagai argumen. TestMedia dapat dijalankan dengan direktori berisi test.m3u8 dan potongan MPEG-TS lokal. TestMedia menulis merged.ts di direktori tersebut. TestEighteen memeriksa pengaturan jendela koneksi adaptif dan pemulihan segmen HLS yang terputus. Pengujian JVM memakai server loopback atau koneksi simulasi. Tes ini tidak menguji perilaku seluruh sistem Android.

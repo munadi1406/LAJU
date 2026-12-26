@@ -1,11 +1,13 @@
-plugins { id 'com.android.application' version '8.7.3' }
+plugins { id 'com.android.application' version '9.4.0' }
 android {
  namespace 'id.munadi.laju'
- compileSdk 35
- defaultConfig { applicationId 'id.munadi.laju.axelia.v21'; minSdk 29; targetSdk 35; versionCode 32; versionName '24.3' }
+ compileSdk { version = release(37) { minorApiLevel = 2 } }
+ defaultConfig { applicationId 'id.munadi.laju.axelia.v21.beta'; minSdk 29; targetSdk 35; versionCode 33; versionName '25.0-beta01' }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-repositories { google(); mavenCentral() }
+repositories { google(); mavenCentral(); maven { url 'https://maven.mozilla.org/maven2/' } }
 dependencies {
+ implementation 'org.mozilla.geckoview:geckoview:162.0.20261218144139'
  implementation 'com.moizhassan.ffmpeg:ffmpeg-kit-16kb:6.1.1'
  implementation 'com.arthenica:smart-exception-java:0.2.1'
 }

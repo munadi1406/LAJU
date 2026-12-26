@@ -7,9 +7,10 @@
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-<application android:allowBackup="false" android:label="Laju by Axelia" android:extractNativeLibs="true" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+<application android:allowBackup="false" android:label="Laju Beta by Axelia" android:extractNativeLibs="true" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.Light.NoActionBar">
 <activity android:name="id.munadi.laju.PrivateBrowser" android:process=":privateweb" android:exported="false"/>
 <activity android:name="id.munadi.laju.Player" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:resizeableActivity="true" android:supportsPictureInPicture="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
+<activity android:name="id.munadi.laju.GeckoBrowser" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:resizeableActivity="true"/>
 <activity android:name="id.munadi.laju.Browser" android:exported="false"/>
 <service android:name="id.munadi.laju.Timed" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
 <service android:name="id.munadi.laju.Audio" android:exported="false" android:foregroundServiceType="mediaPlayback"/>

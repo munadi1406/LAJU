@@ -36,3 +36,21 @@ See the verbatim [GPLv3 text](LICENSE), and the license files and notice under
 Kicelo, Dominik Schuermann and contributors in its upstream history. Laju
 extracts domain names from its hosts list. Inter copyright and original font
 license are preserved. Smart Exception is copyright Taner Sener.
+
+## v25 GeckoView pilot (additional dependency)
+
+- `org.mozilla.geckoview:geckoview:162.0.20261218144139` — publisher POM
+  identifies MPL-2.0 and source revision
+  `b9752a64d66f3a56ba7c6ae2811da23650f41a50`.
+  [Maven artifact](https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/162.0.20261218144139/),
+  [Mozilla source](https://hg.mozilla.org/releases/mozilla-release/rev/b9752a64d66f3a56ba7c6ae2811da23650f41a50),
+  [MPL-2.0 text](https://mozilla.org/MPL/2.0/).
+- MPL-2.0-covered files retain their license; a GPL project may combine
+  separately licensed components subject to the relevant license provisions.
+  Review MPL section 3.3 and any incompatible-with-secondary-licenses notices.
+- The published POM also declares Kotlin stdlib, AndroidX annotation, collection,
+  core, lifecycle, Media3, Play Services FIDO and SnakeYAML. This inventory is
+  not a completed license review of their transitive dependency graph,
+  proprietary terms or native Gecko libraries. Audit the resolved graph and
+  corresponding source before distribution. FFmpeg release restrictions above
+  are unchanged. No public APK is authorized by this pilot.
