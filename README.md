@@ -1,9 +1,30 @@
-Laju by Axelia 24.2 • Android 10+
+# Laju by Axelia
 
-Pemasangan
-Jeda unduhan aktif. Buka Laju-24.2.apk dan pilih Perbarui dari 23.1 atau 24.0. Paket dan sertifikat sama dengan 21.0. Versi 20.2 dan yang lebih lama memakai identitas berbeda. Jangan hapus versi lama sebelum mencadangkan data penting.
+Android 10+ • Versi 24.3 • GPL-3.0-only
 
-Yang baru di 24.2
+Aplikasi Android untuk mengunduh, menjelajah web, mengonversi dan mengelola file.
+
+## Kredit
+
+- **Fathullah Munadi** — pencetus, pemilik dan pengelola proyek.
+- **Axelia (ChatGPT)** — asisten AI untuk pengembangan, desain dan pengujian.
+- Terima kasih kepada para pengembang komponen pihak ketiga.
+
+## Lisensi
+
+Kontribusi asli proyek Laju tersedia dengan lisensi [GNU GPL versi 3](LICENSE) (GPL-3.0-only). Hak dan lisensi komponen pihak ketiga tetap berlaku. Lihat [audit dan atribusi dependensi](THIRD_PARTY_NOTICES.md). Kontribusi komunitas melalui issue dan pull request dipersilakan.
+
+## Yang baru di 24.3
+
+- Halaman Tentang aplikasi di Pengaturan memuat kredit, versi, tautan GitHub dan lisensi.
+- Lisensi proyek dan atribusi dependensi tersedia dalam kode sumber dan aplikasi.
+- APK untuk pengujian lokal bisa dibangun. Rilis biner publik ditunda sampai sumber yang sesuai dengan seluruh biner FFmpeg terverifikasi.
+
+
+## Pemasangan
+Jeda unduhan aktif. Buka APK 24.3 yang ditandatangani dengan sertifikat distribusi yang sama untuk memperbarui versi 24.2. Paket dan sertifikat sama dengan 21.0. Versi 20.2 dan yang lebih lama memakai identitas berbeda. Jangan hapus versi lama sebelum mencadangkan data penting.
+
+## Yang baru di 24.2
 
 • Animasi A dan Laju by Axelia muncul pada peluncuran awal aplikasi dari ikon. Matikan di Pengaturan bila diperlukan. Animasi mengikuti izin animasi sistem.
 • Gunakan ikon roda gigi untuk mencari pengaturan. JavaScript berlaku pada WebView baru. Izin membuka pasangan situs dan aturan AdBlock bisa direset dari sini.

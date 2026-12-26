@@ -1,0 +1,38 @@
+# Dependency license review — Laju 24.3
+
+The original Laju project contributions are licensed under GPL-3.0-only.
+Third-party code and independent assets retain their own licenses. This review
+identifies the declared direct dependencies, Smart Exception's transitive
+dependency and packaged assets. It is not a completed binary compliance audit.
+
+| Component | License / treatment | Source and evidence |
+|---|---|---|
+| FFmpegKit Android 16KB 6.1.1 (`com.moizhassan.ffmpeg:ffmpeg-kit-16kb`) | Maven POM declares LGPL-3.0. The actual native build enables GPL and version 3; treat FFmpeg in this build as GPLv3. | [Maven POM](https://central.sonatype.com/artifact/com.moizhassan.ffmpeg/ffmpeg-kit-16kb/6.1.1), [fork and build scripts](https://github.com/moizhassankh/ffmpeg-kit-android-16KB), [FFmpeg legal](https://ffmpeg.org/legal.html), [upstream FFmpegKit](https://github.com/arthenica/ffmpeg-kit). |
+| Smart Exception Java and Common 0.2.1 | BSD-3-Clause; compatible with GPLv3 while retaining notices. | [Maven metadata](https://central.sonatype.com/artifact/com.arthenica/smart-exception-java/0.2.1), [source and license](https://github.com/tanersener/smart-exception). |
+| Inter font | SIL OFL 1.1, bundled as independent font software; retain its license, do not relicense the font under GPL. | [Inter](https://github.com/rsms/inter), bundled `Inter-LICENSE.txt`. |
+| AdAway hosts list | CC BY 3.0, independent data asset; retain attribution, license link and modification notice. | [AdAway hosts](https://github.com/AdAway/adaway.github.io/blob/master/hosts.txt), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). |
+| Android SDK / Android Gradle Plugin | Build tools and Android platform APIs; not redistributed here as part of Laju's source. | [Android developer documentation](https://developer.android.com/studio). |
+
+## Before distributing an APK
+
+The local FFmpeg AAR's native library configuration contains
+`--enable-gpl` and `--enable-version3`. The Maven metadata alone cannot
+determine the license of the actual binary. GPLv3 is therefore a suitable
+license for the original Laju code, but not sufficient on its own to establish
+compliance for distribution of the complete APK.
+
+Before publishing a binary, identify the precise FFmpegKit fork revision,
+FFmpeg and every included native library revision, applicable licenses,
+patches, and build/install scripts matching the shipped binary. Verify that
+there are no incompatible or nonredistributable components and provide the
+complete corresponding source as required by GPLv3 section 6. The upstream
+links above are leads, not proof of a complete corresponding-source package.
+Keep all third-party license and copyright notices. Do not publish a release
+APK until this verification is complete. Private signing keys and passwords
+are never part of the published source.
+
+See the verbatim [GPLv3 text](LICENSE), and the license files and notice under
+[src/main/assets](src/main/assets/). AdAway contributions are credited to
+Kicelo, Dominik Schuermann and contributors in its upstream history. Laju
+extracts domain names from its hosts list. Inter copyright and original font
+license are preserved. Smart Exception is copyright Taner Sener.

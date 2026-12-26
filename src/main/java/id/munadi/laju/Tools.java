@@ -21,12 +21,23 @@ class Tools {
    if(i==4)a.stopService(new Intent(a,Audio.class));
    if(i==5)a.settings();
    if(i==6)new Diagnostics(a).show();
-   if(i==7)new AlertDialog.Builder(a).setTitle("LAJU by Axelia • 24.2").setView(wordmark(a)).setMessage("Download. Convert. Manage.\n\nFile diproses di perangkat. Browser dan pengunduh menggunakan internet.\n\nFFmpegKit 6.1.1 • FFmpeg • AdAway").setPositiveButton("Tutup",null).setNeutralButton("Lisensi",(dialog,k)->{
-    try(java.util.Scanner in=new java.util.Scanner(a.getAssets().open("NOTICE.txt")).useDelimiter("\\A")){
-     new AlertDialog.Builder(a).setTitle("Komponen").setMessage(in.next()).setPositiveButton("OK",null).show();
-    }catch(Exception ignored){}
-   }).show();
+   if(i==7)about();
   }).show();
+ }
+ String version(){try{return a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName;}catch(Exception e){return "24.3";}}
+ void about(){
+  new AlertDialog.Builder(a).setTitle("Laju by Axelia").setView(wordmark(a)).setMessage("Versi "+version()+"\n\nPencetus & pengelola proyek\nFathullah Munadi\n\nPengembangan berbantuan AI\nAxelia (ChatGPT)\n\nOpen source • GNU GPL v3\n© 2026 Fathullah Munadi\n\nUnduh, konversi dan kelola file.\nKomponen pihak ketiga memiliki lisensi masing-masing.").setPositiveButton("Tutup",null).setNeutralButton("Lisensi",(d,k)->licenses()).setNegativeButton("GitHub",(d,k)->{
+   try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/munadi1406/LAJU")));}catch(Exception e){toast("Tidak ada aplikasi untuk membuka GitHub");}
+  }).show();
+ }
+ void licenses(){
+  String[] titles={"GNU GPL v3 — Laju","GNU LGPL v3","Inter — SIL OFL 1.1","Smart Exception — BSD-3-Clause","Atribusi komponen"};
+  String[] files={"GPL-3","LGPL-3","Inter-LICENSE.txt","SmartException-LICENSE.txt","NOTICE.txt"};
+  new AlertDialog.Builder(a).setTitle("Lisensi open source").setItems(titles,(d,i)->{
+   try(java.util.Scanner in=new java.util.Scanner(a.getAssets().open(files[i]),"UTF-8").useDelimiter("\\A")){
+    new AlertDialog.Builder(a).setTitle(titles[i]).setMessage(in.hasNext()?in.next():"").setPositiveButton("Tutup",null).show();
+   }catch(Exception e){toast("Lisensi tidak dapat dibuka");}
+  }).setNegativeButton("Tutup",null).show();
  }
  void stats(){
   Calendar c=Calendar.getInstance();c.set(Calendar.HOUR_OF_DAY,0);c.set(Calendar.MINUTE,0);c.set(Calendar.SECOND,0);c.set(Calendar.MILLISECOND,0);

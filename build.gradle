@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'id.munadi.laju'
  compileSdk 35
- defaultConfig { applicationId 'id.munadi.laju.axelia.v21'; minSdk 29; targetSdk 35; versionCode 31; versionName '24.2' }
+ defaultConfig { applicationId 'id.munadi.laju.axelia.v21'; minSdk 29; targetSdk 35; versionCode 32; versionName '24.3' }
 }
 repositories { google(); mavenCentral() }
 dependencies {

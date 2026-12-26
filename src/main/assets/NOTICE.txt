@@ -1,3 +1,10 @@
+Laju by Axelia
+© 2026 Fathullah Munadi — kontribusi asli proyek
+Pencetus dan pengelola: Fathullah Munadi
+Pengembangan berbantuan AI: Axelia (ChatGPT)
+GPL-3.0-only — lihat GPL-3
+https://github.com/munadi1406/LAJU
+
 FFmpeg and FFmpegKit • Arthenica contributors
 com.moizhassan.ffmpeg:ffmpeg-kit-16kb:6.1.1
 https://github.com/moizhassankh/ffmpeg-kit-android-16KB
@@ -5,6 +12,13 @@ https://github.com/arthenica/ffmpeg-kit
 https://ffmpeg.org/
 This build includes binaries configured with --enable-gpl and --enable-version3. See GPL-3 and LGPL-3 in assets. Library components remain subject to their respective licenses.
 com.arthenica:smart-exception-java:0.2.1
-https://github.com/arthenica/smart-exception
+Smart Exception Java and Common 0.2.1 • BSD-3-Clause
+https://github.com/tanersener/smart-exception
+See SmartException-LICENSE.txt
 AdAway • Kicelo, Dominik Schuermann and contributors • CC BY 3.0
 https://github.com/AdAway/adaway.github.io
+Lisensi AdAway: https://creativecommons.org/licenses/by/3.0/
+Laju mengekstrak nama domain dari daftar hosts.
+Inter — Copyright 2020 The Inter Project Authors
+https://github.com/rsms/inter
+SIL OFL 1.1 — lihat Inter-LICENSE.txt

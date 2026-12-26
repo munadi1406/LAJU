@@ -40,7 +40,7 @@ final class Options{
   section("Privasi dan keamanan");action("Ruang privat",a.locker::show);action("Hapus posisi tontonan",()->{a.getSharedPreferences("play24",0).edit().clear().apply();Toast.makeText(a,"Posisi dihapus",0).show();});
   section("Penyimpanan");action("File saya",()->{d.dismiss();a.dashboard.go(4);});action("Bersihkan cache pratinjau",()->{Preview.cache.evictAll();History.icons.evictAll();Toast.makeText(a,"Cache memori dibersihkan",0).show();});
   section("Notifikasi");toggle("Konversi selesai","notify24",true);action("Notifikasi sistem Android",()->a.startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,a.getPackageName())));
-  section("Tentang Laju by Axelia • 24.2");action("Statistik unduhan",a.extras::stats);action("Diagnostik",()->new Diagnostics(a).show());action("Alat, cadangan dan lisensi",a.extras::menu);a.gap(list,28);
+  section("Tentang Laju by Axelia");action("Tentang aplikasi",a.extras::about);action("Statistik unduhan",a.extras::stats);action("Diagnostik",()->new Diagnostics(a).show());action("Alat dan cadangan",a.extras::menu);a.gap(list,28);
   query.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int i,int j,int k){}public void onTextChanged(CharSequence s,int i,int j,int k){}public void afterTextChanged(android.text.Editable s){for(int i=0;i<list.getChildCount();i++){View r=list.getChildAt(i);r.setVisibility(String.valueOf(r.getTag()).toLowerCase(Locale.ROOT).contains(s.toString().toLowerCase(Locale.ROOT))?0:8);}sc.scrollTo(0,0);}});
   d.setContentView(root);d.show();
  }
