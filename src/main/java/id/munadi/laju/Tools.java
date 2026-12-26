@@ -24,7 +24,7 @@ class Tools {
    if(i==7)about();
   }).show();
  }
- String version(){try{return a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName;}catch(Exception e){return "25.0-beta01";}}
+ String version(){try{return a.getPackageManager().getPackageInfo(a.getPackageName(),0).versionName;}catch(Exception e){return "25.0-beta02";}}
  void about(){
   new AlertDialog.Builder(a).setTitle("Laju by Axelia").setView(wordmark(a)).setMessage("Versi "+version()+"\n\nPencetus & pengelola proyek\nFathullah Munadi\n\nPengembangan berbantuan AI\nAxelia (ChatGPT)\n\nOpen source • GNU GPL v3\n© 2026 Fathullah Munadi\n\nUnduh, konversi dan kelola file.\nKomponen pihak ketiga memiliki lisensi masing-masing.").setPositiveButton("Tutup",null).setNeutralButton("Lisensi",(d,k)->licenses()).setNegativeButton("GitHub",(d,k)->{
    try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/munadi1406/LAJU")));}catch(Exception e){toast("Tidak ada aplikasi untuk membuka GitHub");}

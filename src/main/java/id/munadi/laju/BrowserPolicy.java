@@ -11,6 +11,13 @@ final class BrowserPolicy {
    return "https".equalsIgnoreCase(u.getScheme()) && u.getHost()!=null && u.getUserInfo()==null;
   } catch (Exception e) { return false; }
  }
+ static boolean initialBlank(String raw,boolean direct,boolean newWindow,boolean home) {
+  return home&&!direct&&!newWindow&&"about:blank".equals(raw);
+ }
+ static String origin(String raw) {
+  if(!https(raw))return "";
+  try { URI u=new URI(raw);return new URI("https",null,u.getHost(),u.getPort(),"/",null,null).toString(); }catch(Exception e){return "";}
+ }
  static String host(String raw) {
   try { String h=new URI(raw).getHost();return h==null?"":h.toLowerCase(Locale.ROOT).replaceFirst("\\.$",""); }
   catch(Exception e){return "";}

@@ -1,4 +1,4 @@
-# Laju Browser 2.0 — v25.0-beta01
+# Laju Browser 2.0 — v25.0-beta02
 
 Experimental branch, not the stable release. Android app ID is
 `id.munadi.laju.axelia.v21.beta`: install beside 24.3, do not overwrite the
@@ -63,3 +63,13 @@ Device testing still required:
 
 Do not merge into main without successful full Gradle build, device acceptance,
 and license review. Subsequent v26–v30 tasks remain on the roadmap.
+
+## Beta 02: HTTPS diagnostic hotfix
+
+A physical-device report showed Gecko TLS errors even with tracking protection off.
+The previous generic message and blank page did not identify the underlying failure.
+Beta 02 keeps strict TLS and Safe Browsing, renders a native error panel with Gecko
+error code/category, retries the actual URL and offers an opt-in Android HTTPS HEAD
+probe at the same origin (no query, path, cookies or redirects). Initial blank
+window events are distinguished from normal navigation. The root TLS cause has
+not been confirmed and device retesting is required.

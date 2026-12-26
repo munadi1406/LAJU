@@ -21,6 +21,13 @@ final class TestBrowserPolicy {
   ok("https://example.org/file".equals(BrowserPolicy.persistedUrl("https://example.org/file#fragment?token=private")));
   ok(BrowserPolicy.persistedUrl("file:///private").isEmpty());
   ok("example.org".equals(BrowserPolicy.host("https://EXAMPLE.ORG./")));
+  ok(BrowserPolicy.initialBlank("about:blank",false,false,true));
+  ok(!BrowserPolicy.initialBlank("about:blank",false,true,true));
+  ok(!BrowserPolicy.initialBlank("about:blank",true,false,true));
+  ok(!BrowserPolicy.initialBlank("about:blank",false,false,false));
+  ok("https://example.org/".equals(BrowserPolicy.origin("https://example.org/login?token=x#private")));
+  ok("https://example.org:8443/".equals(BrowserPolicy.origin("https://example.org:8443/path")));
+  ok(BrowserPolicy.origin("https://user:pass@example.org/").isEmpty());
   System.out.println("BrowserPolicy: "+count+" checks passed");
  }
 }

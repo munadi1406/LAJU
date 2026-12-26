@@ -28,7 +28,8 @@ public final class GeckoBrowser extends Activity {
  private ProgressBar progress;
  private TextView back,forward,reload,count,shield,status;
  private FrameLayout stage;
- private ScrollView home;
+ private ScrollView home,errorView;
+ private TextView errorText;
  private boolean fullscreen,paused;
  private int priorOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
  private int fg,bg,muted,accent,soft;
@@ -43,7 +44,8 @@ public final class GeckoBrowser extends Activity {
   final boolean priv;
   String url="",title="Tab baru",error="";
   boolean back,forward,loading,desktop,protection=true,secure,home=true,attachedActive,waitingForWindow;
-  int progress,blocked;
+  int progress,blocked,errorCode,errorCategory;
+  String diagnostic="";
   GeckoSession.SessionState state;
   Tab(boolean p){priv=p;session=new GeckoSession(new GeckoSessionSettings.Builder().usePrivateMode(p).useTrackingProtection(true).build());}
  }
@@ -87,13 +89,20 @@ public final class GeckoBrowser extends Activity {
   address.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
   address.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
   address.setOnEditorActionListener((v,id,event)->{if(event==null||event.getAction()==KeyEvent.ACTION_DOWN)submit();return true;});grow(pill,address);
-  reload=action("↻","Muat ulang atau hentikan",()->{if(active==null)return;if(address.hasFocus()&&!address.getText().toString().equals(active.url)){submit();return;}hideKeyboard();if(!active.session.isOpen()){retry();return;}if(active.loading)active.session.stop();else if(!active.home)active.session.reload();});pill.addView(reload);
+  reload=action("↻","Muat ulang atau hentikan",()->{if(active==null)return;if(address.hasFocus()&&!address.getText().toString().equals(active.url)){submit();return;}hideKeyboard();if(!active.session.isOpen()){retry();return;}if(active.loading)active.session.stop();else if(!active.error.isEmpty())retry();else if(!active.home)active.session.reload();});pill.addView(reload);
   progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));root.addView(progress,-1,dp(3));progress.setVisibility(View.INVISIBLE);
   status=label("",13,muted);status.setPadding(dp(16),dp(8),dp(16),dp(8));root.addView(status,-1,-2);status.setVisibility(View.GONE);
   status.setOnClickListener(v->{if(active!=null&&!active.error.isEmpty())retry();});
   stage=new FrameLayout(this);root.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
   page=new GeckoView(this);stage.addView(page,new FrameLayout.LayoutParams(-1,-1));page.setFocusableInTouchMode(true);
   home=new ScrollView(this);home.setBackgroundColor(bg);home.setVisibility(View.GONE);stage.addView(home,new FrameLayout.LayoutParams(-1,-1));
+  errorView=new ScrollView(this);errorView.setBackgroundColor(bg);errorView.setVisibility(View.GONE);stage.addView(errorView,new FrameLayout.LayoutParams(-1,-1));
+  LinearLayout errors=column();errors.setPadding(dp(24),dp(36),dp(24),dp(24));errorView.addView(errors);
+  TextView errorTitle=label("Halaman tidak dapat dimuat",24,fg);errorTitle.setTypeface(null,Typeface.BOLD);errors.addView(errorTitle);
+  errorText=label("",15,muted);errorText.setPadding(0,dp(16),0,dp(16));errors.addView(errorText);
+  TextView again=action("Coba lagi","Coba muat alamat yang gagal",this::retry);again.setTextSize(16);again.setTextColor(accent);errors.addView(again,-1,dp(52));
+  TextView check=action("Diagnosis koneksi","Periksa koneksi HTTPS Android",this::diagnose);check.setTextSize(16);errors.addView(check,-1,dp(52));
+  TextView returnHome=action("Beranda browser","Kembali ke beranda browser",()->{if(active!=null){active.home=true;home.removeAllViews();sync();}});returnHome.setTextSize(16);errors.addView(returnHome,-1,dp(52));
   bottom=row();root.addView(bottom,-1,dp(58));
   back=action("←","Kembali",this::backStep);forward=action("→","Maju",()->{if(active!=null&&active.forward){active.home=false;active.session.goForward(true);sync();}});
   grow(bottom,back);grow(bottom,forward);grow(bottom,action("⌂","Beranda browser",()->{if(active!=null){active.home=true;hideKeyboard();home.removeAllViews();sync();}}));
@@ -106,7 +115,8 @@ public final class GeckoBrowser extends Activity {
  }
  private void navigate(Tab tab,String url){
   if(tab==null||!BrowserPolicy.https(url))return;
-  tab.home=false;tab.url=url;tab.error="";tab.secure=false;tab.loading=true;tab.progress=0;
+  tab.home=false;tab.url=url;tab.error="";tab.diagnostic="";tab.errorCode=0;tab.errorCategory=0;tab.secure=false;tab.loading=true;tab.progress=0;
+  if(tab==active&&!address.hasFocus())address.setText(url);
   if(!tab.session.isOpen())tab.session.open(runtime);
   if(tab==active&&page.getSession()!=tab.session){if(page.getSession()!=null)page.releaseSession();page.setSession(tab.session);}
   tab.session.loadUri(url);sync();
@@ -138,6 +148,7 @@ public final class GeckoBrowser extends Activity {
  private void install(Tab t){
   t.session.setNavigationDelegate(new GeckoSession.NavigationDelegate(){
    @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s,LoadRequest request){
+    if(BrowserPolicy.initialBlank(request.uri,request.isDirectNavigation,request.target==TARGET_WINDOW_NEW,t.home))return null;
     boolean known=AdList.block(BrowserPolicy.host(request.uri))||Shield.block(BrowserPolicy.host(request.uri),false,true);
     boolean block=BrowserPolicy.blockTop(request.uri,t.protection,request.hasUserGesture,request.isDirectNavigation,request.target==TARGET_WINDOW_NEW,known);
     if(block){t.blocked++;if(active==t)sync();return GeckoResult.fromValue(AllowOrDeny.DENY);}
@@ -163,16 +174,19 @@ public final class GeckoBrowser extends Activity {
    @Override public void onCanGoBack(GeckoSession s,boolean value){t.back=value;sync();}
    @Override public void onCanGoForward(GeckoSession s,boolean value){t.forward=value;sync();}
    @Override public GeckoResult<String> onLoadError(GeckoSession s,String uri,WebRequestError err){
-    t.loading=false;t.secure=false;t.error="Halaman tidak dapat dimuat. Periksa koneksi atau alamat. Ketuk untuk mencoba lagi.";
-    if(err.category==WebRequestError.ERROR_CATEGORY_SECURITY||err.category==WebRequestError.ERROR_CATEGORY_SAFEBROWSING)
-      t.error="Koneksi atau situs tidak aman. Laju tidak melewati pemeriksaan keamanan.";
+    if(disposed||!tabs.contains(t)||t.home)return null;
+    if(BrowserPolicy.https(uri))t.url=uri;
+    if(!BrowserPolicy.https(t.url))return null;
+    t.loading=false;t.secure=false;t.errorCode=err.code;t.errorCategory=err.category;t.diagnostic="";
+    t.error=errorMessage(err);
+    if(active==t&&!address.hasFocus())address.setText(t.url);
     sync();return null; // Never install a certificate exception.
    }
   });
   t.session.setProgressDelegate(new GeckoSession.ProgressDelegate(){
-   @Override public void onPageStart(GeckoSession s,String url){t.loading=true;t.progress=0;t.blocked=0;t.secure=false;t.error="";sync();}
+   @Override public void onPageStart(GeckoSession s,String url){if(t.home||!BrowserPolicy.https(url))return;t.loading=true;t.progress=0;t.blocked=0;t.secure=false;t.error="";sync();}
    @Override public void onProgressChange(GeckoSession s,int value){t.progress=value;sync();}
-   @Override public void onPageStop(GeckoSession s,boolean success){t.loading=false;if(!success&&t.error.isEmpty())t.error="Pemuatan berhenti. Ketuk untuk memuat ulang.";remember(t);sync();}
+   @Override public void onPageStop(GeckoSession s,boolean success){if(t.home)return;t.loading=false;if(!success&&t.error.isEmpty())t.error="Pemuatan berhenti. Ketuk untuk memuat ulang.";if(success&&t.error.isEmpty())remember(t);sync();}
    @Override public void onSessionStateChange(GeckoSession s,GeckoSession.SessionState state){if(!t.priv)t.state=state;}
    @Override public void onSecurityChange(GeckoSession s,SecurityInformation info){t.secure=info.isSecure&&!info.isException;sync();}
   });
@@ -208,8 +222,35 @@ public final class GeckoBrowser extends Activity {
  }
  private void retry(){
   if(active==null)return;Tab t=active;
-  if(!t.session.isOpen()){t.session.open(runtime);if(page.getSession()!=t.session){if(page.getSession()!=null)page.releaseSession();page.setSession(t.session);}if(t.state!=null)t.session.restoreState(t.state);else if(BrowserPolicy.https(t.url))t.session.loadUri(t.url);}
-  else t.session.reload();t.error="";sync();
+  if(BrowserPolicy.https(t.url)){navigate(t,t.url);return;}
+  t.home=true;t.error="";home.removeAllViews();sync();
+ }
+ private String errorMessage(WebRequestError err){
+  if(err.category==WebRequestError.ERROR_CATEGORY_SAFEBROWSING)return "Situs ditandai berisiko. Perlindungan tetap aktif.";
+  if(err.code==WebRequestError.ERROR_SECURITY_BAD_CERT||err.code==WebRequestError.ERROR_BAD_HSTS_CERT)return "Sertifikat HTTPS tidak dapat diverifikasi. Pastikan tanggal dan waktu HP otomatis.";
+  if(err.code==WebRequestError.ERROR_SECURITY_SSL||err.category==WebRequestError.ERROR_CATEGORY_SECURITY)return "Negosiasi HTTPS gagal. Periksa koneksi, VPN, atau Private DNS.";
+  if(err.code==WebRequestError.ERROR_UNKNOWN_HOST)return "Nama domain tidak ditemukan. Periksa DNS atau alamat.";
+  if(err.code==WebRequestError.ERROR_NET_TIMEOUT)return "Koneksi melewati batas waktu.";
+  if(err.code==WebRequestError.ERROR_OFFLINE)return "Tidak ada koneksi internet.";
+  return "Gecko tidak dapat memuat halaman. Coba lagi atau jalankan diagnosis.";
+ }
+ private void diagnose(){
+  Tab t=active;if(t==null)return;String origin=BrowserPolicy.origin(t.url);if(origin.isEmpty())return;
+  final String requested=t.url;
+  t.diagnostic="Memeriksa HTTPS Android…";sync();
+  new Thread(()->{
+   String result;javax.net.ssl.HttpsURLConnection c=null;
+   try{
+    c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(origin).openConnection();
+    c.setConnectTimeout(10000);c.setReadTimeout(10000);c.setInstanceFollowRedirects(false);c.setRequestMethod("HEAD");
+    int response=c.getResponseCode();
+    result="HTTPS Android berhasil (HTTP "+response+"). Jika Gecko tetap gagal, laporkan kode Gecko di atas.";
+   }catch(javax.net.ssl.SSLException ex){result="HTTPS Android juga gagal verifikasi TLS ("+ex.getClass().getSimpleName()+").";}
+   catch(Exception ex){result="Koneksi Android gagal ("+ex.getClass().getSimpleName()+").";}
+   finally{if(c!=null)c.disconnect();}
+   String report=result;
+   runOnUiThread(()->{if(!disposed&&tabs.contains(t)&&requested.equals(t.url)&&!t.error.isEmpty()){t.diagnostic=report;sync();}});
+  },"laju-https-diagnostic").start();
  }
  private GeckoResult<GeckoSession.PromptDelegate.PromptResponse> pickFile(Tab tab,GeckoSession.PromptDelegate.FilePrompt prompt){
   if(tab!=active||pendingFile!=null||prompt.type==GeckoSession.PromptDelegate.FilePrompt.Type.FOLDER)
@@ -258,9 +299,12 @@ public final class GeckoBrowser extends Activity {
   boolean chrome=!fullscreen;
   top.setVisibility(chrome?View.VISIBLE:View.GONE);bottom.setVisibility(chrome?View.VISIBLE:View.GONE);
   progress.setVisibility(chrome&&active.loading&&!active.home?View.VISIBLE:View.GONE);progress.setProgress(active.progress);
-  status.setText(active.error);status.setVisibility(chrome&&!active.home&&!active.error.isEmpty()?View.VISIBLE:View.GONE);
+  status.setText("");status.setVisibility(View.GONE);
   if(active.home){page.setVisibility(View.GONE);if(home.getVisibility()!=View.VISIBLE||home.getChildCount()==0)drawHome();home.setVisibility(View.VISIBLE);}
   else{home.setVisibility(View.GONE);page.setVisibility(View.VISIBLE);}
+  boolean failed=chrome&&!active.home&&!active.error.isEmpty();
+  errorView.setVisibility(failed?View.VISIBLE:View.GONE);
+  if(failed)errorText.setText(BrowserPolicy.host(active.url)+"\n\n"+active.error+(active.errorCode!=0?"\n\nKode Gecko: 0x"+Integer.toHexString(active.errorCode)+" / kategori 0x"+Integer.toHexString(active.errorCategory):"")+(active.diagnostic.isEmpty()?"":"\n\n"+active.diagnostic));
   back.setEnabled(active.back||active.home||!active.url.isEmpty());forward.setEnabled(active.forward);forward.setAlpha(active.forward?1f:.35f);
   count.setText(String.valueOf(tabs.size()));count.setContentDescription("Kelola "+tabs.size()+" tab");
   shield.setText(active.protection?"◈":"◇");shield.setTextColor(active.protection?accent:muted);
@@ -299,7 +343,7 @@ public final class GeckoBrowser extends Activity {
   if(active==null)return;Tab t=active;
   new AlertDialog.Builder(this).setTitle("Perlindungan Gecko")
     .setMessage((t.secure?"Koneksi aman":"Keamanan koneksi belum terverifikasi")+"\n"+BrowserPolicy.host(t.url)+"\n"+t.blocked+" navigasi/frame ditahan\n\nFilter tracker Gecko dan domain iklan dasar. Ini bukan AdBlock lengkap.")
-    .setPositiveButton(t.protection?"Nonaktifkan pada tab":"Aktifkan pada tab",(d,k)->{t.protection=!t.protection;t.session.getSettings().setUseTrackingProtection(t.protection);if(!t.home&&t.session.isOpen())t.session.reload();sync();})
+    .setPositiveButton(t.protection?"Nonaktifkan pada tab":"Aktifkan pada tab",(d,k)->{t.protection=!t.protection;t.session.getSettings().setUseTrackingProtection(t.protection);if(!t.home&&t.session.isOpen()){if(!t.error.isEmpty())retry();else t.session.reload();}sync();})
     .setNegativeButton("Tutup",null).show();
  }
  private void menu(){
