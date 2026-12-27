@@ -24,6 +24,12 @@ const ShieldPolicy = (() => {
     if (h === top || h.endsWith("." + top) || top.endsWith("." + h)) return false;
     return domainMatch(h, rules);
   }
+  function blockNavigation(details, rules, cfg) {
+    // No origin URL means a browser UI or otherwise unattributed load: leave it to native policy.
+    const source=host(details.originUrl || ""), target=host(details.url);
+    return !!(cfg.enabled && details.tabId>=0 && details.type==="main_frame" && source && target &&
+      !cfg.exceptions.has(source) && source!==target && !target.endsWith("."+source) && !source.endsWith("."+target) && domainMatch(target,rules));
+  }
   function direct(raw) {
     try {
       const u = new URL(raw);
@@ -32,6 +38,6 @@ const ShieldPolicy = (() => {
     } catch (_) { return ""; }
   }
   function media(raw) { const u = direct(raw); return u && /\.(?:mp4|webm|mkv|mov|m4v|mp3|m4a|aac|ogg|opus|wav|flac|m3u8)$/i.test(new URL(u).pathname); }
-  return {host,domainMatch,parseHosts,block,direct,media};
+  return {host,domainMatch,parseHosts,block,blockNavigation,direct,media};
 })();
 if (typeof module !== "undefined") module.exports = ShieldPolicy;

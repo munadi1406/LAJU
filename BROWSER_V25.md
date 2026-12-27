@@ -1,4 +1,4 @@
-# Laju Browser 2.0 — v25.0-beta04
+# Laju Browser 2.0 — v25.0-beta05
 
 Experimental branch, not the stable release. Android app ID is
 `id.munadi.laju.axelia.v21.beta`: install beside 24.3, do not overwrite the
@@ -127,3 +127,26 @@ nonzero network-block count, compare known advertising pages with exceptions
 on/off, update list, test private tabs, DNS settings, full-screen media,
 SmartLink, and restored tab selection. This is domain filtering with a limited
 cosmetic rule set, not complete EasyList/uBlock Origin parity.
+
+## Beta 05: Forced-navigation guard
+
+- Strict navigation mode is enabled by default and configurable in Laju Shield.
+  A gesture on a web page does not automatically authorize ad-domain navigation.
+  Known cross-domain ad destinations and unsolicited new windows are denied.
+  Unknown cross-domain script jumps without user activation are denied; other
+  cross-domain navigations (including HTTP redirects and gesture pop-ups) require
+  explicit one-time approval in strict mode. Same-host/subdomain navigation,
+  explicit address entry and native back/forward remain usable. Legitimate
+  cross-site login/payment/download redirects can require approval. The mode
+  can be turned off or a site excepted without disabling TLS validation.
+- One outstanding approval, deny on cancel, timeout, background or tab change,
+  and cap chained approvals. New sessions require a short-lived exact-URI
+  permission when protection is active; do not focus a popup from a background
+  tab. A brief status strip shows when navigation is held.
+- The extension additionally blocks known ad-domain main-frame requests with
+  an attributable web origin, including updated blocklists. Direct or unknown
+  origins are left to native navigation guard. No URL history or query logging.
+- DNS settings and beta04 network/cosmetic filtering are unchanged. Same-origin
+  attacks, newly disguised destinations, and some client-side navigation can
+  still evade filters. Test actual websites and legitimate cross-domain login
+  and links on a phone before stable release.

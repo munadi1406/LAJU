@@ -19,6 +19,12 @@ assert.equal(policy.block({url:"https://ads.example.net/a",type:"script",tabId:-
 assert.equal(policy.block({url:"https://ads.example.net/a",type:"script",tabId:1},"",testRules,cfg),false);
 cfg.exceptions.add("news.example.com");
 assert.equal(policy.block({url:"https://ads.example.net/a",type:"script",tabId:1},"news.example.com",testRules,cfg),false);
+cfg.exceptions.clear();
+assert.equal(policy.blockNavigation({url:"https://ads.example.net/ad",originUrl:"https://news.example.com/",type:"main_frame",tabId:1},testRules,cfg),true);
+assert.equal(policy.blockNavigation({url:"https://ads.example.net/ad",type:"main_frame",tabId:1},testRules,cfg),false);
+assert.equal(policy.blockNavigation({url:"https://ads.example.net/ad",originUrl:"https://ads.example.net/",type:"main_frame",tabId:1},testRules,cfg),false);
+cfg.exceptions.add("news.example.com");
+assert.equal(policy.blockNavigation({url:"https://ads.example.net/ad",originUrl:"https://news.example.com/",type:"main_frame",tabId:1},testRules,cfg),false);
 cfg.exceptions.clear();cfg.enabled=false;
 assert.equal(policy.block({url:"https://ads.example.net/a",type:"script",tabId:1},"news.example.com",testRules,cfg),false);
 for (const url of ["blob:https://x.example/id","https://user:pw@example.com/video.mp4","http://example.com/a.pdf","https://example.com/?file=a.mp4","javascript:alert(1)"]) assert.equal(policy.direct(url),"");

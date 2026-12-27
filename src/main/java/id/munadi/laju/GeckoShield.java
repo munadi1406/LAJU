@@ -21,6 +21,8 @@ final class GeckoShield {
  private Runnable listener,completion;
  GeckoShield(SharedPreferences prefs){store=prefs;}
  boolean enabled(){return store.getBoolean("shield26_enabled",true);}
+ boolean strict(){return store.getBoolean("shield27_strict",true);}
+ void setStrict(boolean value){store.edit().putBoolean("shield27_strict",value).apply();}
  boolean cosmetic(){return store.getBoolean("shield26_cosmetic",true);}
  Set<String> exceptions(){return new HashSet<>(store.getStringSet("shield26_exceptions",Collections.emptySet()));}
  boolean protects(String host){return enabled()&&!exceptions().contains(host);}

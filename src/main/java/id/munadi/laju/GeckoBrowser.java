@@ -23,6 +23,11 @@ public final class GeckoBrowser extends Activity {
  private static GeckoShield filter;
  private final Handler ui=new Handler(Looper.getMainLooper());
  private int requestSequence;
+ private AlertDialog navigationPrompt;
+ private GeckoResult<AllowOrDeny> pendingNavigation;
+ private Tab navigationTab;
+ private String pendingTarget="";
+ private boolean pendingNewWindow;
  private final List<Tab> tabs=new ArrayList<>();
  private Tab active;
  private GeckoView page;
@@ -52,6 +57,11 @@ public final class GeckoBrowser extends Activity {
   String diagnostic="";
   GeckoSession.SessionState state;
   boolean pendingRestore;
+  String popupGrant="",blockedTarget="";
+  long popupUntil,blockedAt,historyUntil;
+  int redirects;
+  boolean hadPage;
+  Tab opener;
   WebExtension.Port pagePort;
   int requestId;
   java.util.function.Consumer<JSONObject> reply;
@@ -115,7 +125,7 @@ public final class GeckoBrowser extends Activity {
   reload=action("↻","Muat ulang atau hentikan",()->{if(active==null)return;if(address.hasFocus()&&!address.getText().toString().equals(active.url)){submit();return;}hideKeyboard();if(!active.session.isOpen()){retry();return;}if(active.loading)active.session.stop();else if(!active.error.isEmpty())retry();else if(!active.home)active.session.reload();});pill.addView(reload);
   progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));root.addView(progress,-1,dp(3));progress.setVisibility(View.INVISIBLE);
   status=label("",13,muted);status.setPadding(dp(16),dp(8),dp(16),dp(8));root.addView(status,-1,-2);status.setVisibility(View.GONE);
-  status.setOnClickListener(v->{if(active!=null&&!active.error.isEmpty())retry();});
+  status.setOnClickListener(v->protection());
   stage=new FrameLayout(this);root.addView(stage,new LinearLayout.LayoutParams(-1,0,1));
   page=new GeckoView(this);stage.addView(page,new FrameLayout.LayoutParams(-1,-1));page.setFocusableInTouchMode(true);
   home=new ScrollView(this);home.setBackgroundColor(bg);home.setVisibility(View.GONE);stage.addView(home,new FrameLayout.LayoutParams(-1,-1));
@@ -130,7 +140,7 @@ public final class GeckoBrowser extends Activity {
   TextView returnHome=action("Beranda browser","Kembali ke beranda browser",()->{if(active!=null){active.home=true;home.removeAllViews();sync();}});returnHome.setTextSize(16);errors.addView(returnHome,-1,dp(52));
   fullMedia=action("⋮","Kontrol video layar penuh",()->scanPage(true));fullMedia.setTextColor(Color.WHITE);fullMedia.setBackground(shape(0x99000000,22));FrameLayout.LayoutParams mediaParams=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.TOP|Gravity.RIGHT);mediaParams.setMargins(0,dp(8),dp(8),0);stage.addView(fullMedia,mediaParams);fullMedia.setVisibility(View.GONE);
   toolbarDivider=new View(this);toolbarDivider.setBackgroundColor(soft);root.addView(toolbarDivider,-1,dp(1));bottom=row();root.addView(bottom,-1,dp(58));
-  back=action("←","Kembali",this::backStep);forward=action("→","Maju",()->{if(active!=null&&active.forward){active.home=false;active.session.goForward(true);sync();}});
+  back=action("←","Kembali",this::backStep);forward=action("→","Maju",()->{if(active!=null&&active.forward){active.home=false;active.historyUntil=SystemClock.elapsedRealtime()+2000;active.session.goForward(true);sync();}});
   grow(bottom,back);grow(bottom,forward);grow(bottom,action("⌂","Beranda browser",()->{if(active!=null){active.home=true;hideKeyboard();home.removeAllViews();sync();}}));
   count=action("1","Kelola tab",this::tabDialog);grow(bottom,count);grow(bottom,action("⋮","Menu browser",this::menu));
  }
@@ -141,6 +151,8 @@ public final class GeckoBrowser extends Activity {
  }
  private void navigate(Tab tab,String url){
   if(tab==null||!BrowserPolicy.https(url))return;
+  if(navigationTab==tab)finishNavigation(false);
+  tab.blockedTarget="";tab.hadPage=false;tab.redirects=0;tab.historyUntil=0;tab.popupGrant="";
   tab.pagePort=null;tab.reply=null;tab.pendingRestore=false;tab.home=false;tab.url=url;updateProtection(tab);tab.error="";tab.diagnostic="";tab.errorCode=0;tab.errorCategory=0;tab.secure=false;tab.loading=true;tab.progress=0;
   if(tab==active&&!address.hasFocus())address.setText(url);
   if(!tab.session.isOpen())tab.session.open(runtime);
@@ -158,7 +170,7 @@ public final class GeckoBrowser extends Activity {
  private void select(Tab t){
   if(disposed||t==null||!tabs.contains(t))return;
   if(fullscreen)exitFullscreen();
-  if(active!=null&&active!=t){active.reply=null;if(fileTab==active)cancelFile();setTabActive(active,false);if(page.getSession()!=null)page.releaseSession();}
+  if(active!=null&&active!=t){if(navigationTab==active)finishNavigation(false);active.reply=null;if(fileTab==active)cancelFile();setTabActive(active,false);if(page.getSession()!=null)page.releaseSession();}
   active=t;if(t.priv)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);if(!t.session.isOpen()&&t.error.isEmpty())t.session.open(runtime);
   if(t.session.isOpen()&&page.getSession()!=t.session)page.setSession(t.session);
   if(t.pendingRestore){navigate(t,t.url);return;}
@@ -166,19 +178,55 @@ public final class GeckoBrowser extends Activity {
  }
  private void closeTab(Tab t){
   if(!tabs.contains(t))return;
+  if(navigationTab==t)finishNavigation(false);
   if(fileTab==t)cancelFile();
   int i=tabs.indexOf(t);
   if(t==active){if(fullscreen)exitFullscreen();if(page.getSession()!=null)page.releaseSession();active=null;}
   t.reply=null;t.pagePort=null;tabs.remove(t);if(t.session.isOpen())t.session.close();
   if(tabs.isEmpty())addTab(false,"",true);else if(active==null)select(tabs.get(Math.min(i,tabs.size()-1)));else sync();
  }
+ private void grantPopup(Tab t,String uri){t.popupGrant=uri;t.popupUntil=SystemClock.elapsedRealtime()+3000;}
+ private void recordBlocked(Tab t,String uri){
+  t.blocked++;t.blockedTarget=uri;t.blockedAt=SystemClock.elapsedRealtime();
+  if(active==t){sync();ui.postDelayed(()->{if(!disposed&&active==t)sync();},5100);}
+ }
+ private GeckoResult<AllowOrDeny> askNavigation(Tab t,String uri,boolean newWindow){
+  GeckoResult<AllowOrDeny> response=new GeckoResult<>();pendingNavigation=response;navigationTab=t;pendingTarget=uri;pendingNewWindow=newWindow;
+  navigationPrompt=new AlertDialog.Builder(this).setTitle(newWindow?"Situs meminta tab baru":"Situs meminta pengalihan")
+   .setMessage("Dari: "+BrowserPolicy.host(t.url)+"\nKe: "+BrowserPolicy.host(uri)+"\n\nLaju Shield menahan navigasi ini. Izinkan hanya jika Anda memang ingin membukanya.")
+   .setNegativeButton("Tetap di halaman",(d,i)->finishNavigation(false))
+   .setPositiveButton("Izinkan sekali",(d,i)->finishNavigation(true)).create();
+  navigationPrompt.setOnCancelListener(d->finishNavigation(false));navigationPrompt.show();
+  ui.postDelayed(()->{if(pendingNavigation==response)finishNavigation(false);},20000);
+  return response;
+ }
+ private void finishNavigation(boolean allow){
+  GeckoResult<AllowOrDeny> result=pendingNavigation;if(result==null)return;
+  Tab tab=navigationTab;String target=pendingTarget;boolean popup=pendingNewWindow;
+  AlertDialog dialog=navigationPrompt;pendingNavigation=null;navigationPrompt=null;navigationTab=null;pendingTarget="";
+  if(dialog!=null&&dialog.isShowing())dialog.dismiss();
+  boolean permitted=allow&&!disposed&&!paused&&tab==active&&tabs.contains(tab);
+  if(permitted){if(popup)grantPopup(tab,target);else tab.redirects++;}
+  else if(tab!=null&&!disposed&&tabs.contains(tab))recordBlocked(tab,target);
+  result.complete(permitted?AllowOrDeny.ALLOW:AllowOrDeny.DENY);
+ }
  private void install(Tab t){
   t.session.setNavigationDelegate(new GeckoSession.NavigationDelegate(){
    @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s,LoadRequest request){
     if(BrowserPolicy.initialBlank(request.uri,request.isDirectNavigation,request.target==TARGET_WINDOW_NEW,t.home))return null;
-    boolean known=AdList.block(BrowserPolicy.host(request.uri))||Shield.block(BrowserPolicy.host(request.uri),false,true);
-    boolean block=BrowserPolicy.blockTop(request.uri,filter.protects(BrowserPolicy.host(t.url)),request.hasUserGesture,request.isDirectNavigation,request.target==TARGET_WINDOW_NEW,known);
-    if(block){t.blocked++;if(active==t)sync();return GeckoResult.fromValue(AllowOrDeny.DENY);}
+    String source=BrowserPolicy.https(t.url)?t.url:request.triggerUri;
+    String host=BrowserPolicy.host(source),target=BrowserPolicy.host(request.uri);
+    boolean protect=filter.protects(host),newWindow=request.target==TARGET_WINDOW_NEW;
+    boolean known=AdList.block(target)||Shield.block(target,false,true);
+    boolean nativeHistory=t.historyUntil>SystemClock.elapsedRealtime()&&!request.isRedirect&&!newWindow;
+    t.historyUntil=0;
+    BrowserPolicy.Decision decision=BrowserPolicy.navigation(source,request.uri,protect,filter.strict(),request.hasUserGesture,request.isDirectNavigation||nativeHistory,newWindow,request.isRedirect,known);
+    if(decision==BrowserPolicy.Decision.ASK){
+     if(t!=active||paused||disposed||navigationPrompt!=null||t.redirects>=3){recordBlocked(t,request.uri);return GeckoResult.fromValue(AllowOrDeny.DENY);}
+     return askNavigation(t,request.uri,newWindow);
+    }
+    if(decision==BrowserPolicy.Decision.BLOCK){recordBlocked(t,request.uri);return GeckoResult.fromValue(AllowOrDeny.DENY);}
+    if(newWindow&&protect)grantPopup(t,request.uri);
     return GeckoResult.fromValue(AllowOrDeny.ALLOW);
    }
    @Override public GeckoResult<AllowOrDeny> onSubframeLoadRequest(GeckoSession s,LoadRequest r){
@@ -189,20 +237,26 @@ public final class GeckoBrowser extends Activity {
    }
    @Override public GeckoResult<GeckoSession> onNewSession(GeckoSession s,String uri){
     if(!BrowserPolicy.https(uri)||disposed)return null;
+    if(filter.protects(BrowserPolicy.host(t.url))){
+     boolean approved=uri.equals(t.popupGrant)&&SystemClock.elapsedRealtime()<=t.popupUntil;
+     t.popupGrant="";t.popupUntil=0;
+     if(!approved){recordBlocked(t,uri);return null;}
+    }
     Tab child=createTab(t.priv,false);if(child==null)return null;
     child.home=false;child.url=uri;updateProtection(child);
     // Gecko opens this newly-created session itself. Attach only after it reports a location.
-    child.waitingForWindow=true;return GeckoResult.fromValue(child.session);
+    child.waitingForWindow=true;child.opener=t;return GeckoResult.fromValue(child.session);
    }
    @Override public void onLocationChange(GeckoSession s,String url,List<GeckoSession.PermissionDelegate.ContentPermission> perms,Boolean gesture){
     if(disposed||!tabs.contains(t))return;
     if(BrowserPolicy.https(url)){t.url=url;t.home=false;updateProtection(t);if(active==t&&!address.hasFocus())address.setText(url);}
-    if(t.waitingForWindow&&t.session.isOpen()){t.waitingForWindow=false;select(t);}remember(t);sync();
+    if(t.waitingForWindow&&t.session.isOpen()){t.waitingForWindow=false;if(active==t.opener&&!paused)select(t);t.opener=null;}remember(t);sync();
    }
    @Override public void onCanGoBack(GeckoSession s,boolean value){t.back=value;sync();}
    @Override public void onCanGoForward(GeckoSession s,boolean value){t.forward=value;sync();}
    @Override public GeckoResult<String> onLoadError(GeckoSession s,String uri,WebRequestError err){
     if(disposed||!tabs.contains(t)||t.home)return null;
+    if(uri.equals(t.blockedTarget)&&SystemClock.elapsedRealtime()-t.blockedAt<5000&&t.hadPage){t.loading=false;sync();return null;}
     if(BrowserPolicy.https(uri))t.url=uri;
     if(!BrowserPolicy.https(t.url))return null;
     t.loading=false;t.secure=false;t.errorCode=err.code;t.errorCategory=err.category;t.diagnostic="";
@@ -214,7 +268,7 @@ public final class GeckoBrowser extends Activity {
   t.session.setProgressDelegate(new GeckoSession.ProgressDelegate(){
    @Override public void onPageStart(GeckoSession s,String url){if(t.home||!BrowserPolicy.https(url))return;t.url=url;updateProtection(t);t.pagePort=null;t.reply=null;t.loading=true;t.progress=0;t.blocked=0;t.geckoBlocked=0;t.secure=false;t.error="";sync();}
    @Override public void onProgressChange(GeckoSession s,int value){t.progress=value;sync();}
-   @Override public void onPageStop(GeckoSession s,boolean success){if(t.home)return;t.loading=false;if(!success&&t.error.isEmpty())t.error="Pemuatan berhenti. Ketuk untuk memuat ulang.";if(success&&t.error.isEmpty())remember(t);sync();}
+   @Override public void onPageStop(GeckoSession s,boolean success){if(t.home)return;t.loading=false;if(!success&&t.error.isEmpty()&&!(t.hadPage&&!t.blockedTarget.isEmpty()&&SystemClock.elapsedRealtime()-t.blockedAt<5000))t.error="Pemuatan berhenti. Ketuk untuk memuat ulang.";if(success&&t.error.isEmpty()){t.hadPage=true;t.redirects=0;remember(t);}sync();}
    @Override public void onSessionStateChange(GeckoSession s,GeckoSession.SessionState state){if(!t.priv)t.state=state;}
    @Override public void onSecurityChange(GeckoSession s,SecurityInformation info){t.secure=info.isSecure&&!info.isException;sync();}
   });
@@ -323,7 +377,7 @@ public final class GeckoBrowser extends Activity {
   if(active==null){leave("");return;}
   if(fullscreen){exitFullscreen();return;}
   if(active.home){if(BrowserPolicy.https(active.url)){active.home=false;sync();}else leave("");return;}
-  if(active.back){active.session.goBack(true);return;}active.home=true;home.removeAllViews();sync();
+  if(active.back){active.historyUntil=SystemClock.elapsedRealtime()+2000;active.session.goBack(true);return;}active.home=true;home.removeAllViews();sync();
  }
  @Override public void onBackPressed(){backStep();}
  private void sync(){
@@ -331,7 +385,8 @@ public final class GeckoBrowser extends Activity {
   boolean chrome=!fullscreen;toolbarDivider.setVisibility(chrome?View.VISIBLE:View.GONE);fullMedia.setVisibility(fullscreen?View.VISIBLE:View.GONE);
   top.setVisibility(chrome?View.VISIBLE:View.GONE);bottom.setVisibility(chrome?View.VISIBLE:View.GONE);
   progress.setVisibility(chrome&&active.loading&&!active.home?View.VISIBLE:View.GONE);progress.setProgress(active.progress);
-  status.setText("");status.setVisibility(View.GONE);
+  boolean blockedRecently=chrome&&!active.home&&!active.blockedTarget.isEmpty()&&SystemClock.elapsedRealtime()-active.blockedAt<5000;
+  status.setText(blockedRecently?"Laju Shield menahan pengalihan atau pop-up • Ketuk untuk pengaturan":"");status.setVisibility(blockedRecently?View.VISIBLE:View.GONE);
   if(active.home){page.setVisibility(View.GONE);if(home.getVisibility()!=View.VISIBLE||home.getChildCount()==0)drawHome();home.setVisibility(View.VISIBLE);}
   else{home.setVisibility(View.GONE);page.setVisibility(View.VISIBLE);}
   boolean failed=chrome&&!active.home&&!active.error.isEmpty();
@@ -470,6 +525,8 @@ public final class GeckoBrowser extends Activity {
   ScrollView sc=new ScrollView(this);LinearLayout body=column();body.setPadding(dp(20),dp(8),dp(20),dp(12));sc.addView(body);
   TextView message=new TextView(this);message.setText((t.secure?"Koneksi HTTPS aman":"Keamanan koneksi belum terverifikasi")+"\n"+(host.isEmpty()?"Beranda":host)+"\n\n"+filter.status(t.priv)+"\n"+filter.count()+" permintaan jaringan diblokir (sejak browser berjalan)\n"+t.blocked+" navigasi/frame ditahan di tab ini\n"+t.geckoBlocked+" peristiwa pemblokiran oleh Gecko di tab ini\nDNS: "+dnsMode().label);body.addView(message);
   CheckBox enabled=new CheckBox(this);enabled.setText("AdBlock & perlindungan tracker");enabled.setChecked(filter.enabled());body.addView(enabled);
+  CheckBox strict=new CheckBox(this);strict.setText("Cegah pengalihan & pop-up paksa (ketat)");strict.setChecked(filter.strict());body.addView(strict);
+  TextView strictNote=new TextView(this);strictNote.setText("Tautan lintas situs yang belum dikenal meminta izin; pengalihan otomatis tanpa interaksi ditahan. Izin sekali tidak mengubah pengecualian.");body.addView(strictNote);
   CheckBox cosmetics=new CheckBox(this);cosmetics.setText("Sembunyikan elemen iklan");cosmetics.setChecked(filter.cosmetic());body.addView(cosmetics);
   Set<String> exceptions=filter.exceptions();
   CheckBox exception=new CheckBox(this);exception.setText("Jangan blokir iklan pada situs ini");exception.setChecked(exceptions.contains(host));exception.setEnabled(!host.isEmpty()&&!t.priv);body.addView(exception);
@@ -479,6 +536,7 @@ public final class GeckoBrowser extends Activity {
   update.setOnClickListener(v->{update.setEnabled(false);listDate.setText("Memeriksa daftar AdAway…");filter.refresh(result->{if(disposed)return;update.setEnabled(true);listDate.setText(result+"\n"+filter.lastUpdate());toast(result);});});
   new AlertDialog.Builder(this).setTitle("AdBlock • Laju Shield").setView(sc).setNegativeButton("Tutup",null).setPositiveButton("Terapkan",(d,i)->{
    if(!host.isEmpty()&&!t.priv){if(exception.isChecked()){if(exceptions.size()>=256&&!exceptions.contains(host)){toast("Daftar pengecualian penuh");return;}exceptions.add(host);}else exceptions.remove(host);}
+   filter.setStrict(strict.isChecked());
    filter.change(enabled.isChecked(),cosmetics.isChecked(),exceptions,()->{
     if(disposed)return;
     for(Tab tab:tabs)updateProtection(tab);
@@ -591,7 +649,7 @@ public final class GeckoBrowser extends Activity {
  }
  private void goMain(String url){startActivity(new Intent(this,Main.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).putExtra("fromBrowser",url));}
  private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
- @Override protected void onPause(){super.onPause();paused=true;if(active!=null)setTabActive(active,false);persist();}
+ @Override protected void onPause(){super.onPause();paused=true;finishNavigation(false);if(active!=null)setTabActive(active,false);persist();}
  @Override protected void onResume(){super.onResume();paused=false;sync();}
- @Override protected void onDestroy(){persist();disposed=true;filter.detach();ui.removeCallbacksAndMessages(null);cancelFile();if(page!=null&&page.getSession()!=null)page.releaseSession();for(Tab t:tabs)if(t.session.isOpen())t.session.close();tabs.clear();super.onDestroy();}
+ @Override protected void onDestroy(){persist();disposed=true;finishNavigation(false);filter.detach();ui.removeCallbacksAndMessages(null);cancelFile();if(page!=null&&page.getSession()!=null)page.releaseSession();for(Tab t:tabs)if(t.session.isOpen())t.session.close();tabs.clear();super.onDestroy();}
 }

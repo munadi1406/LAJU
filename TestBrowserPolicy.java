@@ -28,6 +28,30 @@ final class TestBrowserPolicy {
   ok("https://example.org/".equals(BrowserPolicy.origin("https://example.org/login?token=x#private")));
   ok("https://example.org:8443/".equals(BrowserPolicy.origin("https://example.org:8443/path")));
   ok(BrowserPolicy.origin("https://user:pass@example.org/").isEmpty());
+  // Tap-triggered script navigation is not evidence of a genuine link click.
+  String current="https://news.example.org/article",ad="https://ads.example.net/promo",unknown="https://other.example.net/next";
+  BrowserPolicy.Decision A=BrowserPolicy.Decision.ALLOW,B=BrowserPolicy.Decision.BLOCK,Q=BrowserPolicy.Decision.ASK;
+  ok(BrowserPolicy.navigation(current,ad,true,true,true,false,false,false,true)==B);
+  ok(BrowserPolicy.navigation(current,ad,true,false,true,false,false,false,true)==B);
+  ok(BrowserPolicy.navigation(current,ad,true,true,true,false,true,false,true)==B);
+  ok(BrowserPolicy.navigation(current,ad,true,true,false,true,false,false,true)==A);
+  ok(BrowserPolicy.navigation(current,ad,true,true,false,true,false,true,true)==B);
+  ok(BrowserPolicy.navigation(current,unknown,true,true,true,false,false,false,false)==Q);
+  ok(BrowserPolicy.navigation(current,unknown,true,true,false,false,false,false,false)==B);
+  ok(BrowserPolicy.navigation(current,unknown,true,true,false,false,false,true,false)==Q);
+  ok(BrowserPolicy.navigation(current,unknown,true,true,true,false,true,false,false)==Q);
+  ok(BrowserPolicy.navigation(current,unknown,true,true,false,false,true,false,false)==B);
+  ok(BrowserPolicy.navigation(current,unknown,true,false,true,false,true,false,false)==A);
+  ok(BrowserPolicy.navigation(current,unknown,true,false,false,false,false,false,false)==A);
+  ok(BrowserPolicy.navigation(current,unknown,false,true,false,false,true,false,true)==A);
+  ok(BrowserPolicy.navigation(current,"https://news.example.org/download",true,true,true,false,false,false,false)==A);
+  ok(BrowserPolicy.navigation(current,"https://news.example.org/redirect",true,true,false,false,false,true,false)==A);
+  ok(BrowserPolicy.navigation("https://example.org","https://www.example.org",true,true,false,false,false,true,false)==A);
+  ok(BrowserPolicy.navigation("https://example.org","https://evil-example.org",true,true,false,false,false,false,false)==B);
+  ok(BrowserPolicy.navigation(current,"https://news.example.org/popup",true,true,true,false,true,false,false)==Q);
+  ok(BrowserPolicy.navigation(current,"https://news.example.org/popup",true,true,false,false,true,false,false)==B);
+  ok(BrowserPolicy.navigation("",unknown,true,true,false,false,false,false,false)==A);
+  ok(BrowserPolicy.navigation(current,"http://other.example.net",false,false,true,true,false,false,false)==B);
   System.out.println("BrowserPolicy: "+count+" checks passed");
  }
 }

@@ -58,7 +58,10 @@ async function updateRules(){
 loadRules();
 browser.webRequest.onBeforeRequest.addListener(d => {
   if (d.tabId < 0) return {};
-  if (d.type === "main_frame") { topHosts.set(d.tabId,ShieldPolicy.host(d.url)); return {}; }
+  if (d.type === "main_frame") {
+    if (ready && ShieldPolicy.blockNavigation(d,rules,cfg)) {total++;reportSoon();return {cancel:true};}
+    topHosts.set(d.tabId,ShieldPolicy.host(d.url));return {};
+  }
   const site = topHosts.get(d.tabId) || ShieldPolicy.host(d.documentUrl || d.originUrl || "");
   if (ready && ShieldPolicy.block(d,site,rules,cfg)) { total++; reportSoon(); return {cancel:true}; }
   return {};

@@ -29,13 +29,30 @@ final class BrowserPolicy {
    return url.replace("https://www.google.com/search?q=","https://duckduckgo.com/?q=");
   return url;
  }
+ enum Decision { ALLOW, BLOCK, ASK }
+ static boolean related(String a,String b){
+  return !a.isEmpty()&&!b.isEmpty()&&(a.equals(b)||a.endsWith("."+b)||b.endsWith("."+a));
+ }
+ /** User activation does not prove that a website initiated a desired navigation. */
+ static Decision navigation(String source,String url,boolean protection,boolean strict,boolean userGesture,
+                            boolean direct,boolean newWindow,boolean redirect,boolean knownAd){
+  if(!https(url))return Decision.BLOCK;
+  if(!protection)return Decision.ALLOW;
+  String from=host(source),to=host(url);
+  boolean same=related(from,to);
+  if(direct&&!newWindow&&!redirect)return Decision.ALLOW;
+  if(knownAd&&(!same||newWindow))return Decision.BLOCK;
+  if(newWindow){
+   if(!userGesture)return Decision.BLOCK;
+   return strict?Decision.ASK:Decision.ALLOW;
+  }
+  if(from.isEmpty()||same)return Decision.ALLOW;
+  if(strict)return userGesture||redirect?Decision.ASK:Decision.BLOCK;
+  return Decision.ALLOW;
+ }
  static boolean blockTop(String url,boolean protection,boolean userGesture,boolean direct,
-                         boolean newWindow,boolean knownAd) {
-  if(!https(url))return true;
-  if(!protection)return false;
-  // Never classify an ordinary user-selected cross-domain link as an ad.
-  if(userGesture||direct)return false;
-  return newWindow||knownAd;
+                         boolean newWindow,boolean knownAd){
+  return navigation("",url,protection,false,userGesture,direct,newWindow,false,knownAd)==Decision.BLOCK;
  }
  static String persistedUrl(String raw) {
   if(!https(raw)||raw.length()>2048) return "";
