@@ -316,12 +316,12 @@ public final class GeckoBrowser extends Activity {
     AlertDialog confirm=new AlertDialog.Builder(GeckoBrowser.this).setTitle("Unduh "+name+"?")
       .setMessage((t.priv?"File akan tersimpan di luar tab privat. ":"")+"Gunakan respons langsung dari sesi browser. Tidak ada cookie yang disalin. Jika terputus, buka tautan kembali.")
       .setPositiveButton("Unduh",(d,i)->{
-       if(active!=t||disposed||!Worker.allowed(this)){toast("Sesi berubah atau Wi-Fi diperlukan");return;}
-       Worker.load(this);Worker.Job j=new Worker.Job(this,"local://browser-session",name,UUID.randomUUID().toString());
+       if(active!=t||disposed||!Worker.allowed(GeckoBrowser.this)){toast("Sesi berubah atau Wi-Fi diperlukan");return;}
+       Worker.load(GeckoBrowser.this);Worker.Job j=new Worker.Job(GeckoBrowser.this,"local://browser-session",name,UUID.randomUUID().toString());
        j.sessionOnly=true;j.sessionStream=response.body;j.total=length;
-       Worker.jobs.add(j);Worker.persist(this);
-       try{startForegroundService(new Intent(this,Worker.class));accepted[0]=true;toast("Unduhan sesi browser ditambahkan");goMain("");}
-       catch(RuntimeException e){Worker.jobs.remove(j);j.closeSession();Worker.persist(this);toast("Unduhan tidak dapat dimulai");}
+       Worker.jobs.add(j);Worker.persist(GeckoBrowser.this);
+       try{startForegroundService(new Intent(GeckoBrowser.this,Worker.class));accepted[0]=true;toast("Unduhan sesi browser ditambahkan");goMain("");}
+       catch(RuntimeException e){Worker.jobs.remove(j);j.closeSession();Worker.persist(GeckoBrowser.this);toast("Unduhan tidak dapat dimulai");}
       }).setNegativeButton("Batal",null).create();
     confirm.setOnDismissListener(d->{if(!accepted[0])closeResponse(response.body);});confirm.show();
    }
