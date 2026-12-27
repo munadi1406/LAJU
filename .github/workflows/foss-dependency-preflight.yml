@@ -26,5 +26,5 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager 'platforms;android-37.2'
           gradle --no-daemon -PphoneOnly dependencies --configuration releaseRuntimeClasspath | tee foss-graph.txt
-          grep -q 'org.microg.gms:play-services-fido:0.3.16.252432' foss-graph.txt
+          grep -q 'org.microg.gms:play-services-fido:0.3.14.250932' foss-graph.txt
           ! grep -E 'FAILED|com\.google\.android\.gms:' foss-graph.txt
