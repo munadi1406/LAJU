@@ -1,6 +1,6 @@
-# Laju Browser 2.0 — v25.0-rc1
+# Laju Browser 2.0 — v25.0 Stable (private build)
 
-Release candidate, not a public stable release yet. The RC uses the Beta07 Preview
+Private stable build, not a public binary release. v25.0 uses the Beta07 Preview
 app ID `id.munadi.laju.axelia.v21.b007` to preserve its existing data when signed
 with the same local key. It installs beside 24.3 and the older beta package.
 No signing keys or passwords are included.
@@ -209,3 +209,15 @@ Beta06 key and full Gradle environment must be recovered.
   audit is incomplete.
 - Public stable release is gated on full Gradle build, physical-device acceptance,
   and the corresponding-source audit in THIRD_PARTY_NOTICES.md.
+
+## v25.0 private stable build
+
+- RC1 accepted by the project owner on their device; no new browser or downloader logic.
+- Version 25.0, versionCode 41, unchanged package identity and local signing key.
+- Build from source using the pinned Gradle, AGP, SDK and dependency versions; record
+  resolved releaseRuntimeClasspath and file inventory in CI. Keep unsigned APK encrypted
+  for private transfer; sign locally using the same certificate as RC1.
+- The project owner should retain an offline backup of the signing key; it is excluded
+  from Git, CI and APK artifacts. Public binary distribution remains blocked until
+  matching corresponding source and third-party licensing obligations are verified.
+- The new binary still requires installation/update verification on the owner's device.

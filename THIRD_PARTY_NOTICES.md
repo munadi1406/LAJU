@@ -1,4 +1,4 @@
-# Dependency license review — Laju 24.3
+# Dependency license review — Laju v25.0
 
 The original Laju project contributions are licensed under GPL-3.0-only.
 Third-party code and independent assets retain their own licenses. This review
@@ -54,3 +54,17 @@ license are preserved. Smart Exception is copyright Taner Sener.
   proprietary terms or native Gecko libraries. Audit the resolved graph and
   corresponding source before distribution. FFmpeg release restrictions above
   are unchanged. No public APK is authorized by this pilot.
+
+## v25.0 release audit checkpoint
+
+The ARM64 RC1 binary was inspected: FFmpeg reports `--enable-gpl` and
+`--enable-version3`, with `--disable-openssl`; no `--enable-nonfree` was found
+in the inspected configure string. This is not proof of full redistributability.
+The configuration also lists multiple independently licensed native libraries
+(including libaom, dav1d, libass, OpenH264, libvpx, libopus, Tesseract and others).
+The APK contains GPL/LGPL, Inter and Smart Exception notices and AndroidX
+license resources. The CI build records the resolved runtime dependency tree,
+packaged entry list and unsigned APK digest. The exact source revisions, patches
+and complete corresponding-source coverage of the native FFmpegKit build
+remain unverified. Private installation for the project owner is not a
+public distribution clearance; do not publish the APK until this is resolved.

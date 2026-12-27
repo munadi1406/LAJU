@@ -1,0 +1,52 @@
+name: Android v25 stable private build
+on:
+  push:
+    branches: [release/v25.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - name: Install pinned Android SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'platforms;android-37.2'
+      - name: Regression tests
+        run: |
+          bash verify.sh
+          node TestLajuShield.js
+      - name: Build unsigned ARM release
+        run: gradle --no-daemon -PphoneOnly assembleRelease
+      - name: Record resolved dependencies and binary inventory
+        run: |
+          gradle --no-daemon -PphoneOnly dependencies --configuration releaseRuntimeClasspath > releaseRuntimeClasspath.txt
+          unzip -Z1 build/outputs/apk/release/Laju-release-unsigned.apk > packaged-files.txt
+          sha256sum build/outputs/apk/release/Laju-release-unsigned.apk > unsigned-apk.sha256
+      - name: Encrypt private test artifact
+        run: |
+          test -f build/outputs/apk/release/Laju-release-unsigned.apk
+          openssl cms -encrypt -binary -aes-256-cbc -in build/outputs/apk/release/Laju-release-unsigned.apk -outform DER -out Laju-v25.0-ARM.apk.cms .github/ci-artifact-recipient.pem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Laju-v25.0-private-build
+          path: |
+            Laju-v25.0-ARM.apk.cms
+            releaseRuntimeClasspath.txt
+            packaged-files.txt
+            unsigned-apk.sha256
+          if-no-files-found: error
+          retention-days: 1

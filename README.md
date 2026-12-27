@@ -1,8 +1,8 @@
 # Laju by Axelia
 
-Android 10+ • Versi 25.0-rc1 (kandidat rilis) • GPL-3.0-only
+Android 10+ • Versi 25.0 Stable (build pribadi) • GPL-3.0-only
 
-**Kandidat rilis v25:** GeckoView dan perbaikan Beta07. Versi stabil 24.3 tetap di branch main hingga build penuh, uji perangkat dan audit dependensi selesai. Lihat [rencana migrasi, build dan uji perangkat](BROWSER_V25.md).
+**v25.0 Stable (build pribadi):** RC1 telah diuji oleh pemilik proyek. Distribusi biner publik dan penggabungan ke main ditunda hingga audit sumber dependensi tuntas. Lihat [rencana migrasi, build dan uji perangkat](BROWSER_V25.md).
 
 Aplikasi Android untuk mengunduh, menjelajah web, mengonversi dan mengelola file.
 
@@ -24,6 +24,8 @@ Kontribusi asli proyek Laju tersedia dengan lisensi [GNU GPL versi 3](LICENSE) (
 
 
 ## Pemasangan
+Untuk v25.0, jeda unduhan aktif dan instal APK di atas RC1 yang memiliki sertifikat sama. Paket aplikasi v25 memakai `id.munadi.laju.axelia.v21.b007` dan kode versi 41. Jangan hapus aplikasi lama sebelum mencadangkan data penting.
+
 Jeda unduhan aktif. Buka APK 24.3 yang ditandatangani dengan sertifikat distribusi yang sama untuk memperbarui versi 24.2. Paket dan sertifikat sama dengan 21.0. Versi 20.2 dan yang lebih lama memakai identitas berbeda. Jangan hapus versi lama sebelum mencadangkan data penting.
 
 ## Yang baru di 24.2
