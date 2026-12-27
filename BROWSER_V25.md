@@ -176,3 +176,25 @@ cosmetic rule set, not complete EasyList/uBlock Origin parity.
   remains attached through orientation configuration changes.
 - Device verification pending: portrait entry, rotate both directions, exit via
   Back, and repeat with auto-rotate disabled. Verify playback position.
+
+### Isolated Beta 07 rotation preview
+
+The original Beta06 signing key/toolchain was not available in the recovery
+workspace. A separate **Laju B007 by Axelia** (`id.munadi.laju.axelia.v21.b007`)
+preview can be produced from the *exact* original Beta06 ARM APK. It is not a
+normal Gradle rebuild, does not upgrade Beta06, and cannot access its stored
+data. `scripts/package_rotation_preview.py` validates the input SHA-256,
+changes only the fullscreen method and version string in classes3.dex, and
+changes the manifest and resource package identifiers. All other APK entries
+are preserved. Align and sign with a separate local test key; never commit
+keys or passwords. Example (Android SDK build-tools on PATH):
+
+```sh
+python3 scripts/package_rotation_preview.py Laju-beta06.apk preview-unsigned.apk
+zipalign -f -P 16 4 preview-unsigned.apk preview-aligned.apk
+apksigner sign --ks /private/path/to/preview-keystore.p12 --out preview.apk preview-aligned.apk
+apksigner verify --min-sdk-version 29 --verbose preview.apk
+```
+
+Device testing is still required. For a normal Beta07 update the original
+Beta06 key and full Gradle environment must be recovered.
