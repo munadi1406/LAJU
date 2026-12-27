@@ -9,3 +9,10 @@ local.properties
 *.idsig
 .idea/
 .env*
+
+# Local FOSS build outputs (not source)
+foss-libs/
+foss-source-record/
+foss-build-flags.txt
+*.cms
+*.aar
