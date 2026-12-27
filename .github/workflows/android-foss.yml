@@ -40,6 +40,7 @@ jobs:
           bash verify.sh
           node TestLajuShield.js
           gradle --no-daemon -PphoneOnly dependencies --configuration releaseRuntimeClasspath > releaseRuntimeClasspath.txt
+          ! grep -E ' FAILED|com\.google\.android\.gms:' releaseRuntimeClasspath.txt
           gradle --no-daemon -PphoneOnly assembleRelease
       - name: Verify actual APK and codec configuration
         run: |

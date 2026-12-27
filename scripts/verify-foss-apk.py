@@ -2,7 +2,7 @@ import pathlib, re, sys, zipfile, hashlib
 apk, aar, graph = map(pathlib.Path, sys.argv[1:4])
 deps = graph.read_text()
 assert not re.search(r'com\.google\.android\.gms:', deps), "Proprietary Play Services in resolved dependency graph"
-assert "org.microg.gms:play-services-fido:0.3.16.252432" in deps, "microG FIDO not resolved"
+assert "org.microg.gms:play-services-fido:0.3.14.250932" in deps, "microG FIDO not resolved"
 assert "com.moizhassan.ffmpeg" not in deps, "Old prebuilt FFmpegKit dependency"
 with zipfile.ZipFile(apk) as z, zipfile.ZipFile(aar) as a:
     libs = [n for n in a.namelist() if n.startswith("jni/arm64-v8a/") and n.endswith(".so")]
