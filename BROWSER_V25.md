@@ -1,4 +1,4 @@
-# Laju Browser 2.0 — v25.0-beta02
+# Laju Browser 2.0 — v25.0-beta03
 
 Experimental branch, not the stable release. Android app ID is
 `id.munadi.laju.axelia.v21.beta`: install beside 24.3, do not overwrite the
@@ -73,3 +73,16 @@ error code/category, retries the actual URL and offers an opt-in Android HTTPS H
 probe at the same origin (no query, path, cookies or redirects). Initial blank
 window events are distinguished from normal navigation. The root TLS cause has
 not been confirmed and device retesting is required.
+
+## Beta 03: Secure DNS
+
+Browser menu → DNS aman, also accessible from the error panel. Default Automatic
+uses Gecko's region-specific DoH rollout and network heuristics; System uses
+Android's resolver. Cloudflare, Google Public DNS, Quad9, AdGuard and custom
+HTTPS resolver URLs select Gecko's TRR-only mode without native fallback for
+ordinary DNS lookups. Presets and custom choice persist across restarts. All
+Gecko tabs share this setting, including private tabs. Existing connections
+may need a reload or app restart. The Android HTTPS diagnostic continues to
+use the system resolver; legacy WebView and download-manager DNS are unchanged.
+TLS validation and Safe Browsing are unchanged. DNS selection does not guarantee
+site access. Test each mode and restart persistence on a physical device.

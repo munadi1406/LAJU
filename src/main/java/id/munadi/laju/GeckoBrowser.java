@@ -57,7 +57,11 @@ public final class GeckoBrowser extends Activity {
   boolean dark=prefs.getBoolean("dark",false);
   bg=dark?0xff111319:Color.WHITE;fg=dark?0xfff1f3f8:0xff151619;muted=dark?0xffb6bbc5:0xff575c65;
   accent=dark?0xff9eb7ff:0xff1049df;soft=dark?0xff252831:0xfff0f2f5;
-  if(runtime==null)runtime=GeckoRuntime.create(getApplicationContext(),new GeckoRuntimeSettings.Builder().remoteDebuggingEnabled(false).contentBlocking(new ContentBlocking.Settings.Builder().antiTracking(ContentBlocking.AntiTracking.DEFAULT).safeBrowsing(ContentBlocking.SafeBrowsing.DEFAULT).build()).build());
+  if(runtime==null){
+   GeckoRuntimeSettings settings=new GeckoRuntimeSettings.Builder().remoteDebuggingEnabled(false).contentBlocking(new ContentBlocking.Settings.Builder().antiTracking(ContentBlocking.AntiTracking.DEFAULT).safeBrowsing(ContentBlocking.SafeBrowsing.DEFAULT).build()).build();
+   configureDns(settings,dnsMode(),store.getString("dns25_custom",""));
+   runtime=GeckoRuntime.create(getApplicationContext(),settings);
+  }
   makeUi();
   try(InputStream in=getAssets().open("adaway.txt")){AdList.domains=AdList.parse(in);}catch(IOException ignored){}
   restoreTabs();
@@ -102,6 +106,7 @@ public final class GeckoBrowser extends Activity {
   errorText=label("",15,muted);errorText.setPadding(0,dp(16),0,dp(16));errors.addView(errorText);
   TextView again=action("Coba lagi","Coba muat alamat yang gagal",this::retry);again.setTextSize(16);again.setTextColor(accent);errors.addView(again,-1,dp(52));
   TextView check=action("Diagnosis koneksi","Periksa koneksi HTTPS Android",this::diagnose);check.setTextSize(16);errors.addView(check,-1,dp(52));
+  TextView dnsAction=action("DNS aman","Ubah pengaturan DNS browser",this::dnsDialog);dnsAction.setTextSize(16);errors.addView(dnsAction,-1,dp(52));
   TextView returnHome=action("Beranda browser","Kembali ke beranda browser",()->{if(active!=null){active.home=true;home.removeAllViews();sync();}});returnHome.setTextSize(16);errors.addView(returnHome,-1,dp(52));
   bottom=row();root.addView(bottom,-1,dp(58));
   back=action("←","Kembali",this::backStep);forward=action("→","Maju",()->{if(active!=null&&active.forward){active.home=false;active.session.goForward(true);sync();}});
@@ -237,16 +242,16 @@ public final class GeckoBrowser extends Activity {
  private void diagnose(){
   Tab t=active;if(t==null)return;String origin=BrowserPolicy.origin(t.url);if(origin.isEmpty())return;
   final String requested=t.url;
-  t.diagnostic="Memeriksa HTTPS Android…";sync();
+  t.diagnostic="Memeriksa HTTPS Android (DNS sistem)…";sync();
   new Thread(()->{
    String result;javax.net.ssl.HttpsURLConnection c=null;
    try{
     c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(origin).openConnection();
     c.setConnectTimeout(10000);c.setReadTimeout(10000);c.setInstanceFollowRedirects(false);c.setRequestMethod("HEAD");
     int response=c.getResponseCode();
-    result="HTTPS Android berhasil (HTTP "+response+"). Jika Gecko tetap gagal, laporkan kode Gecko di atas.";
-   }catch(javax.net.ssl.SSLException ex){result="HTTPS Android juga gagal verifikasi TLS ("+ex.getClass().getSimpleName()+").";}
-   catch(Exception ex){result="Koneksi Android gagal ("+ex.getClass().getSimpleName()+").";}
+    result="HTTPS Android via DNS sistem berhasil (HTTP "+response+"). Jika Gecko tetap gagal, laporkan kode Gecko di atas.";
+   }catch(javax.net.ssl.SSLException ex){result="HTTPS Android via DNS sistem juga gagal verifikasi TLS ("+ex.getClass().getSimpleName()+").";}
+   catch(Exception ex){result="Koneksi Android via DNS sistem gagal ("+ex.getClass().getSimpleName()+").";}
    finally{if(c!=null)c.disconnect();}
    String report=result;
    runOnUiThread(()->{if(!disposed&&tabs.contains(t)&&requested.equals(t.url)&&!t.error.isEmpty()){t.diagnostic=report;sync();}});
@@ -342,13 +347,57 @@ public final class GeckoBrowser extends Activity {
  private void protection(){
   if(active==null)return;Tab t=active;
   new AlertDialog.Builder(this).setTitle("Perlindungan Gecko")
-    .setMessage((t.secure?"Koneksi aman":"Keamanan koneksi belum terverifikasi")+"\n"+BrowserPolicy.host(t.url)+"\n"+t.blocked+" navigasi/frame ditahan\n\nFilter tracker Gecko dan domain iklan dasar. Ini bukan AdBlock lengkap.")
+    .setMessage((t.secure?"Koneksi aman":"Keamanan koneksi belum terverifikasi")+"\n"+BrowserPolicy.host(t.url)+"\n"+t.blocked+" navigasi/frame ditahan\nDNS dipilih: "+dnsMode().label+"\n\nFilter tracker Gecko dan domain iklan dasar. Ini bukan AdBlock lengkap.")
     .setPositiveButton(t.protection?"Nonaktifkan pada tab":"Aktifkan pada tab",(d,k)->{t.protection=!t.protection;t.session.getSettings().setUseTrackingProtection(t.protection);if(!t.home&&t.session.isOpen()){if(!t.error.isEmpty())retry();else t.session.reload();}sync();})
     .setNegativeButton("Tutup",null).show();
  }
+ private DnsPolicy.Mode dnsMode(){return DnsPolicy.read(store.getString("dns25_mode","auto"),store.getString("dns25_custom",""));}
+ private static void configureDns(GeckoRuntimeSettings settings,DnsPolicy.Mode mode,String custom){
+  settings.setDohAutoselectEnabled(false);
+  settings.setTrustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_DISABLED);
+  settings.setTrustedRecursiveResolverUri(DnsPolicy.endpoint(mode,custom));
+  if(mode==DnsPolicy.Mode.AUTO){
+   settings.setTrustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_OFF);
+   settings.setDohAutoselectEnabled(true);
+  }else if(mode!=DnsPolicy.Mode.SYSTEM){
+   settings.setTrustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_ONLY);
+  }
+ }
+ private void dnsDialog(){
+  hideKeyboard();
+  ScrollView scroll=new ScrollView(this);
+  LinearLayout body=column();body.setPadding(dp(20),dp(8),dp(20),dp(12));scroll.addView(body);
+  TextView intro=new TextView(this);intro.setText("DNS aman mengenkripsi permintaan nama domain. Pilihan berlaku untuk seluruh tab Gecko, termasuk tab privat. Penyedia yang dipilih dapat mengetahui domain yang diminta.");body.addView(intro);
+  RadioGroup group=new RadioGroup(this);group.setOrientation(RadioGroup.VERTICAL);body.addView(group);
+  DnsPolicy.Mode[] modes=DnsPolicy.Mode.values();int[] ids=new int[modes.length];
+  for(int i=0;i<modes.length;i++){
+   RadioButton option=new RadioButton(this);ids[i]=View.generateViewId();option.setId(ids[i]);
+   option.setText(modes[i].label+"\n"+modes[i].description);option.setTextSize(14);option.setPadding(0,dp(8),0,dp(8));option.setMinHeight(dp(54));
+   group.addView(option,new RadioGroup.LayoutParams(-1,-2));
+  }
+  EditText custom=new EditText(this);custom.setSingleLine(true);custom.setHint("https://dns.example.org/dns-query");
+  custom.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
+  custom.setText(store.getString("dns25_custom",""));body.addView(custom,-1,-2);
+  group.check(ids[dnsMode().ordinal()]);
+  custom.setVisibility(dnsMode()==DnsPolicy.Mode.CUSTOM?View.VISIBLE:View.GONE);
+  group.setOnCheckedChangeListener((g,id)->{custom.setVisibility(id==ids[DnsPolicy.Mode.CUSTOM.ordinal()]?View.VISIBLE:View.GONE);custom.setError(null);});
+  TextView note=new TextView(this);note.setText("Mode penyedia manual tidak otomatis kembali ke DNS sistem jika DNS gagal. Gunakan Otomatis atau DNS sistem jika koneksi bermasalah. Pemeriksaan sertifikat HTTPS tetap aktif.");note.setPadding(0,dp(12),0,dp(4));body.addView(note);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("DNS aman").setView(scroll).setNegativeButton("Batal",null).setPositiveButton("Terapkan",null).create();
+  dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+   DnsPolicy.Mode chosen=DnsPolicy.Mode.AUTO;
+   for(int i=0;i<ids.length;i++)if(group.getCheckedRadioButtonId()==ids[i]){chosen=modes[i];break;}
+   String uri=custom.getText().toString().trim();
+   if(chosen==DnsPolicy.Mode.CUSTOM&&!DnsPolicy.validCustom(uri)){custom.setError("Gunakan URL HTTPS DNS-over-HTTPS yang valid");return;}
+   if(chosen!=DnsPolicy.Mode.CUSTOM)uri=store.getString("dns25_custom","");
+   configureDns(runtime.getSettings(),chosen,uri);
+   store.edit().putString("dns25_mode",chosen.id).putString("dns25_custom",uri).apply();
+   dialog.dismiss();toast("DNS: "+chosen.label+". Muat ulang halaman atau buka tab baru.");
+  }));
+  dialog.show();
+ }
  private void menu(){
   if(active==null)return;Tab t=active;
-  String[] choices={"Tab baru","Tab privat baru","Riwayat","Bookmark","Simpan bookmark",t.desktop?"Situs seluler":"Situs desktop","Bagikan halaman","Unduh tautan","Mesin pencari","Perlindungan","Browser lama (WebView)"};
+  String[] choices={"Tab baru","Tab privat baru","Riwayat","Bookmark","Simpan bookmark",t.desktop?"Situs seluler":"Situs desktop","Bagikan halaman","Unduh tautan","Mesin pencari","Perlindungan","Browser lama (WebView)","DNS aman"};
   new AlertDialog.Builder(this).setTitle("Menu browser").setItems(choices,(d,i)->{
    switch(i){
     case 0:addTab(false,"",true);break;case 1:addTab(true,"",true);break;
@@ -361,6 +410,7 @@ public final class GeckoBrowser extends Activity {
     case 8:new AlertDialog.Builder(this).setTitle("Mesin pencari").setSingleChoiceItems(new String[]{"Google","DuckDuckGo"},prefs.getBoolean("duck",false)?1:0,(x,j)->{prefs.edit().putBoolean("duck",j==1).apply();x.dismiss();}).show();break;
     case 9:protection();break;
     case 10:startActivity(new Intent(this,Browser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));break;
+    case 11:dnsDialog();break;
    }
   }).show();
  }
