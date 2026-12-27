@@ -1,10 +1,10 @@
-# Current FOSS audit RC3 — source and license evidence
+# Current FOSS audit RC4 — source and license evidence
  
 This section describes the current QA branch; the older audit notes below are historical.
 The base Laju project remains GPL-3.0-only. Native build uses FFmpeg 7.1.6
 with GPL/version3 options; no nonfree option. The actual corresponding
 source and notices must accompany any public binary release. See
-[audit/foss-rc3/README.md](audit/foss-rc3/README.md) and build evidence.
+[audit/foss-rc4/README.md](audit/foss-rc4/README.md) and build evidence.
  
 | Native component | License family (review source texts) |
 |---|---|
@@ -19,6 +19,8 @@ source and notices must accompany any public binary release. See
  
 libaom and libwebp are no longer included in FFmpeg's enabled external codecs.
 GeckoView separately ships its own media libraries and must be assessed independently.
+Guava 33.8.0-android (Apache-2.0): https://github.com/google/guava/tree/v33.8.0.
+RC4 excludes libvorbisfile from FFmpeg link inputs; retains Vorbis codec support.
 AndroidX, Kotlin and all other resolved runtime dependencies are inventoried by CI.
 POM license fields are evidence, not sufficient on their own; inherited/unknown
 licenses require manual investigation. No public binary clearance is asserted.

@@ -18,7 +18,7 @@ def license_files(path):
     out=[]
     with tarfile.open(path) as tar:
         for m in tar.getmembers():
-            if m.isfile() and '/' not in m.name.strip('./') and m.name.upper().startswith(('LICENSE','COPYING','NOTICE','PATENTS','COPYRIGHT')):
+            if m.isfile() and len(pathlib.PurePosixPath(m.name).parts) <= 2 and pathlib.PurePosixPath(m.name).name.upper().startswith(('LICENSE','COPYING','NOTICE','PATENTS','COPYRIGHT')):
                 data=tar.extractfile(m).read()
                 out.append({'path':m.name,'sha256':hashlib.sha256(data).hexdigest(),'text':data.decode('utf-8','replace')})
     return out
@@ -61,7 +61,7 @@ for (group,name,version),items in sorted(groups.items()):
          'declared_licenses':declarations,'poms':list(poms.values()),
          'license_review':'POM declaration only' if declarations else 'UNKNOWN/inherited; manual resolution required'})
 bom={'bomFormat':'CycloneDX','specVersion':'1.5','version':1,
-     'metadata':{'timestamp':datetime.now(timezone.utc).isoformat(),'component':{'type':'application','name':'Laju FOSS','version':'25.0-FOSS-audit-rc3'}},
+     'metadata':{'timestamp':datetime.now(timezone.utc).isoformat(),'component':{'type':'application','name':'Laju FOSS','version':'25.0-FOSS-audit-rc4'}},
      'components':components}
 (dest/'sbom.cdx.json').write_text(json.dumps(bom,indent=2))
 (dest/'license-evidence.json').write_text(json.dumps(evidence,indent=2))

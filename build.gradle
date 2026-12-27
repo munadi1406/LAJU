@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '9.4.0' }
 android {
  namespace 'id.munadi.laju'
  compileSdk { version = release(37) { minorApiLevel = 2 } }
- defaultConfig { applicationId 'id.munadi.laju.axelia.v21.b007.foss'; minSdk 29; targetSdk 35; versionCode 46; versionName '25.0-FOSS-audit-rc3'; ndk { abiFilters 'arm64-v8a' } }
+ defaultConfig { applicationId 'id.munadi.laju.axelia.v21.b007.foss'; minSdk 29; targetSdk 35; versionCode 47; versionName '25.0-FOSS-audit-rc4'; ndk { abiFilters 'arm64-v8a' } }
  packaging { jniLibs { useLegacyPackaging = true } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
@@ -12,6 +12,8 @@ dependencies {
  implementation 'org.microg.gms:play-services-fido:0.3.14.250932'
  implementation files('foss-libs/ffmpeg-kit.aar')
  implementation 'com.arthenica:smart-exception-java:0.2.1'
+ // Security floor: GHSA-xxph-c9ww-hj94 and GHSA-v5x9-67m3-7m56.
+ implementation('com.google.guava:guava:33.8.0-android') { version { strictly '33.8.0-android' } }
 }
 
 // No proprietary Google client artifacts, including transitive dependencies.
@@ -45,6 +47,8 @@ tasks.register('auditRuntimeArtifacts') {
     [group:id.group, name:id.module, version:id.version, artifact:a.file.name,
      sha256:sha(a.file), pomFiles:poms.collect { [name:it.name, sha256:sha(it), content:it.getText('UTF-8')] }]
    }.sort { a,b -> (a.group+':'+a.name+':'+a.version+':'+a.artifact) <=> (b.group+':'+b.name+':'+b.version+':'+b.artifact) }
+  if (!modules.any { it.group == 'com.google.guava' && it.name == 'guava' && it.version == '33.8.0-android' }) throw new GradleException('Expected patched Guava not resolved')
+  if (modules.any { it.group == 'com.google.guava' && it.name == 'guava' && it.version != '33.8.0-android' }) throw new GradleException('Unexpected Guava version resolved')
   if (modules.empty) throw new GradleException('Runtime artifact inventory empty')
   file('runtime-artifacts.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(modules))
  }

@@ -39,6 +39,20 @@ s = p.read_text()
 lines = s.splitlines()
 assert sum(x.startswith('overwrite_file ') for x in lines) == 1
 p.write_text("\n".join('export AS="$CC"' if x.startswith('overwrite_file ') else x for x in lines) + "\n")
+# The reported CVEs are in the separate vorbisfile library, not the codec.
+# Exclude the vulnerable archive before FFmpeg can link; retain libvorbis/enc.
+p = Path("scripts/android/libvorbis.sh")
+s = p.read_text()
+assert s.count('create_libvorbis_package_config "1.3.7" || return 1') == 1
+p.write_text(s + """
+# LAJU: CVE-2026-137078 / 137079 affect libvorbisfile; do not ship or link it.
+test -f "${LIB_INSTALL_PREFIX}/lib/libvorbisfile.a" || return 1
+rm -f "${LIB_INSTALL_PREFIX}/lib/libvorbisfile.a" "${LIB_INSTALL_PREFIX}/lib/libvorbisfile.la" "${LIB_INSTALL_PREFIX}/lib/pkgconfig/vorbisfile.pc" || return 1
+test ! -e "${LIB_INSTALL_PREFIX}/lib/libvorbisfile.a" || return 1
+test -f "${LIB_INSTALL_PREFIX}/lib/libvorbis.a" || return 1
+test -f "${LIB_INSTALL_PREFIX}/lib/libvorbisenc.a" || return 1
+echo "LAJU: excluded libvorbisfile from FFmpeg link inputs" >> "${BASEDIR}/build.log"
+""")
 PY_UPGRADE
 # Keep the exact output encoders used by MediaTools; common additional decoders.
 # ARM64 preview, not an ARMv7 or x86 distribution.
@@ -47,6 +61,9 @@ printf '%s\n' "${flags[@]}" | tee "$root/foss-build-flags.txt"
 if ! bash ./android.sh "${flags[@]}"; then tail -150 build.log >&2; exit 1; fi
 aar=prebuilt/bundle-android-aar/ffmpeg-kit/ffmpeg-kit.aar
 test -s "$aar"
+grep -Fq "LAJU: excluded libvorbisfile from FFmpeg link inputs" build.log
+# The codec archives are retained; the affected library must not exist in prebuilt inputs.
+if find prebuilt -type f -name "libvorbisfile.*" | grep -q .; then echo "Unexpected vorbisfile link input" >&2; exit 1; fi
 python3 ../tools/check-elf-16kb.py "$aar"
 python3 ../tools/check-security-patches.py
 mkdir -p "$root/foss-libs" "$root/foss-source-record"
