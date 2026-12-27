@@ -1,0 +1,30 @@
+name: FOSS dependency preflight
+on:
+  push:
+    branches: [qa/v25-foss-dependencies]
+    paths: ['.github/workflows/foss-dependency-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - name: Check resolved runtime graph before native compilation completes
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager 'platforms;android-37.2'
+          gradle --no-daemon -PphoneOnly dependencies --configuration releaseRuntimeClasspath | tee foss-graph.txt
+          grep -q 'org.microg.gms:play-services-fido:0.3.16.252432' foss-graph.txt
+          ! grep -E 'FAILED|com\.google\.android\.gms:' foss-graph.txt
