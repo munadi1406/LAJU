@@ -1,8 +1,8 @@
 # Laju by Axelia
 
-Android 10+ • Versi 25.0 Stable (build pribadi) • GPL-3.0-only
+Android 10+ • Versi 25.0 Stable (source release) • GPL-3.0-only
 
-**v25.0 Stable (build pribadi):** RC1 telah diuji oleh pemilik proyek. Distribusi biner publik dan penggabungan ke main ditunda hingga audit sumber dependensi tuntas. Lihat [rencana migrasi, build dan uji perangkat](BROWSER_V25.md).
+**v25.0 Stable — rilis kode sumber:** RC1 telah diuji oleh pemilik proyek dan build penuh Gradle berhasil. Kode stabil siap di `main`; publikasi APK dan ZIP APK masih ditahan karena dependensi pihak ketiga belum lolos audit distribusi. Lihat [catatan rilis](RELEASE_NOTES_v25.0.md), [hasil audit](audit/v25.0/DISTRIBUTION_DECISION.md) dan [rencana migrasi, build dan uji perangkat](BROWSER_V25.md).
 
 Aplikasi Android untuk mengunduh, menjelajah web, mengonversi dan mengelola file.
 
