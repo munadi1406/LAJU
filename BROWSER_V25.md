@@ -1,4 +1,4 @@
-# Laju Browser 2.0 — v25.0-beta06
+# Laju Browser 2.0 — v25.0-beta07
 
 Experimental branch, not the stable release. Android app ID is
 `id.munadi.laju.axelia.v21.beta`: install beside 24.3, do not overwrite the
@@ -13,8 +13,9 @@ stable app. No data migration or signing key is included.
 - Normal tab URLs (without query/fragment) are saved on pause. On cold start,
   pages are reloaded; forms, video position, and back stack are not guaranteed.
   Private tabs are not persisted.
-- Native fullscreen delegate with landscape on phones, immersive system bars,
-  and back to exit. Single/multiple file upload through Android's file picker.
+- Native fullscreen delegate with immersive system bars and back to exit.
+  Beta07 removes Beta06’s forced landscape orientation; Android auto-rotate
+  and rotation lock determine orientation. Single/multiple file upload through Android's file picker.
 - Desktop viewport/user agent, progress and stop/reload, explicit retry,
   context menu (foreground/background tab, copy, download).
 - Gecko tracking protection and a basic AdAway/Shield domain restriction for
@@ -167,3 +168,11 @@ cosmetic rule set, not complete EasyList/uBlock Origin parity.
 - Device verification: test navigation via direct address, ordinary links and
   Back gesture (including Android 15), tab switch, private categories, close all,
   and returning from Downloads. Test best-effort previews on actual rendering.
+
+## Beta 07: Fullscreen orientation
+
+- Fullscreen no longer requests an orientation change. Android rotation lock
+  and auto-rotate apply before, during and after fullscreen. The live GeckoSession
+  remains attached through orientation configuration changes.
+- Device verification pending: portrait entry, rotate both directions, exit via
+  Back, and repeat with auto-rotate disabled. Verify playback position.

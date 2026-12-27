@@ -2,7 +2,6 @@ package id.munadi.laju;
 
 import android.app.*;
 import android.content.*;
-import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
@@ -46,7 +45,6 @@ public final class GeckoBrowser extends Activity {
  private TextView errorText,fullMedia;
  private View toolbarDivider;
  private boolean fullscreen,paused;
- private int priorOrientation=ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
  private int fg,bg,muted,accent,soft;
  private SharedPreferences prefs,store;
  private GeckoSession.PromptDelegate.FilePrompt pendingFile;
@@ -387,8 +385,8 @@ public final class GeckoBrowser extends Activity {
  }
  private void setFullscreen(boolean on){
   if(fullscreen==on)return;fullscreen=on;
-  if(on){priorOrientation=getRequestedOrientation();hideKeyboard();if(!getResources().getConfiguration().isLayoutSizeAtLeast(android.content.res.Configuration.SCREENLAYOUT_SIZE_LARGE))setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);}
-  else setRequestedOrientation(priorOrientation);
+  // Fullscreen hides browser chrome; Android retains the user’s auto-rotate/rotation-lock preference.
+  if(on)hideKeyboard();
   getWindow().getDecorView().setSystemUiVisibility(on?5894:(bg==Color.WHITE?View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR:0));
   root.requestApplyInsets();sync();
  }

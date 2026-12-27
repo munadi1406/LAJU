@@ -1,6 +1,6 @@
 # Laju by Axelia
 
-Android 10+ • Versi 25.0-beta06 (branch pengembangan) • GPL-3.0-only
+Android 10+ • Versi 25.0-beta07 (branch pengembangan) • GPL-3.0-only
 
 **Eksperimental: Browser GeckoView.** Versi stabil 24.3 tetap di branch main. Lihat [rencana migrasi, build dan uji perangkat](BROWSER_V25.md).
 
