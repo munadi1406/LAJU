@@ -1,0 +1,42 @@
+name: Publish v25.0 stable source release
+on:
+  push:
+    branches: [release-publish/v25.0-source]
+    paths: ['.github/workflows/publish-v25-source.yml']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create source-only release at verified main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_COMMIT: '624d3ac80d9f10db60baca96b1f74ad070e4f861'
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = 'munadi1406/LAJU'
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$RELEASE_COMMIT"
+          if gh api "repos/$GH_REPO/git/ref/tags/v25.0" >/dev/null 2>&1; then
+            echo 'Tag already exists; refusing to overwrite'
+            exit 1
+          fi
+          cat > "$RUNNER_TEMP/v25-notes.md" <<'EOF'
+          # v25.0 Stable — source release
+          
+          Credits: Fathullah Munadi (project owner and maintainer), Axelia (AI development assistant).
+          
+          - GeckoView browser with secure DNS options, stricter HTTPS validation and connection diagnostics.
+          - Laju Shield domain filtering and redirect protections, per-site controls, improved tab grid and browser history navigation.
+          - Video fullscreen follows device orientation, rather than forcing landscape.
+          - Existing download manager, SmartLink, media tools and conversion features retained.
+          - Full Gradle ARM build and regression checks passed; RC1 tested by the owner. Final signed build: Android 10+, ARM64/ARMv7, versionCode 41.
+          
+          **Distribution status:** source only. The public APK and APK ZIP are withheld because the [binary distribution audit](audit/v25.0/DISTRIBUTION_DECISION.md) identified unresolved third-party licensing and corresponding-source obligations. Do not treat the source release as clearance for distributing the private APK. No signing keys or passwords are included.
+          EOF
+          gh release create v25.0 --repo "$GH_REPO" --target "$RELEASE_COMMIT" --title "Laju v25.0 Stable — Source code" --notes-file "$RUNNER_TEMP/v25-notes.md" --latest
+          gh release view v25.0 --repo "$GH_REPO" --json url,tagName,targetCommitish,isDraft,isPrerelease
