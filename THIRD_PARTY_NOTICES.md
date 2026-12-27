@@ -1,10 +1,10 @@
-# Current FOSS audit RC4 — source and license evidence
+# Current FOSS audit RC5 — source and license evidence
  
 This section describes the current QA branch; the older audit notes below are historical.
 The base Laju project remains GPL-3.0-only. Native build uses FFmpeg 7.1.6
 with GPL/version3 options; no nonfree option. The actual corresponding
 source and notices must accompany any public binary release. See
-[audit/foss-rc4/README.md](audit/foss-rc4/README.md) and build evidence.
+[audit/foss-rc5/README.md](audit/foss-rc5/README.md) and build evidence.
  
 | Native component | License family (review source texts) |
 |---|---|
@@ -12,8 +12,8 @@ source and notices must accompany any public binary release. See
 | libvpx 1.17.0 | BSD-3-Clause plus patent grant |
 | OpenH264 2.7.0 | BSD-2-Clause; review patent terms separately |
 | dav1d 1.5.5 | BSD-2-Clause |
-| LAME 3.100 | LGPL (review source and linked distribution obligations) |
-| libiconv 1.17 | LGPL for library; tools may differ |
+| LAME 3.100 | Library GPL v2-or-later in checked library headers; preserve original COPYING and source |
+| libiconv 1.17 | LGPL-2.1-or-later for library; tools GPL-3.0-or-later |
 | libogg 1.3.5 / libvorbis 1.3.7 / Opus 1.4 | BSD-family; preserve copyright and patent notices as applicable |
 | cpu-features 0.8.0 | Apache-2.0 (verify exact native compatibility shim separately) |
  

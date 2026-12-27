@@ -61,7 +61,7 @@ for (group,name,version),items in sorted(groups.items()):
          'declared_licenses':declarations,'poms':list(poms.values()),
          'license_review':'POM declaration only' if declarations else 'UNKNOWN/inherited; manual resolution required'})
 bom={'bomFormat':'CycloneDX','specVersion':'1.5','version':1,
-     'metadata':{'timestamp':datetime.now(timezone.utc).isoformat(),'component':{'type':'application','name':'Laju FOSS','version':'25.0-FOSS-audit-rc4'}},
+     'metadata':{'timestamp':datetime.now(timezone.utc).isoformat(),'component':{'type':'application','name':'Laju FOSS','version':'25.0-FOSS-audit-rc5'}},
      'components':components}
 (dest/'sbom.cdx.json').write_text(json.dumps(bom,indent=2))
 (dest/'license-evidence.json').write_text(json.dumps(evidence,indent=2))
@@ -81,4 +81,6 @@ for i in range(0,len(queries),20):
         for j,q in enumerate(batch): results.append({'component':components[i+j]['bom-ref'],'query':q,'status':'query_failed','error':str(e)})
 report={'status':'manual_review_required','note':'No known matches does not guarantee safety. Native git hashes may be outside OSV coverage; Gecko embedded libraries require Mozilla-specific review. No stable release authorization.','results':results}
 (dest/'osv-results.json').write_text(json.dumps(report,indent=2))
+(dest/'maven-notice-manifest.json').write_bytes((root/'foss-notices/open-source/maven/manifest.json').read_bytes())
+(dest/'native-notice-manifest.json').write_bytes((root/'foss-notices/open-source/native/manifest.json').read_bytes())
 print('Audit evidence:',len(components),'components;',sum(x['status']=='findings' for x in results),'with findings;',sum(x['status']=='query_failed' for x in results),'query failures')

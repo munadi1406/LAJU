@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '9.4.0' }
 android {
  namespace 'id.munadi.laju'
  compileSdk { version = release(37) { minorApiLevel = 2 } }
- defaultConfig { applicationId 'id.munadi.laju.axelia.v21.b007.foss'; minSdk 29; targetSdk 35; versionCode 47; versionName '25.0-FOSS-audit-rc4'; ndk { abiFilters 'arm64-v8a' } }
+ defaultConfig { applicationId 'id.munadi.laju.axelia.v21.b007.foss'; minSdk 29; targetSdk 35; versionCode 48; versionName '25.0-FOSS-audit-rc5'; ndk { abiFilters 'arm64-v8a' } }
  packaging { jniLibs { useLegacyPackaging = true } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
@@ -20,6 +20,7 @@ dependencies {
 configurations.configureEach { exclude group: 'com.google.android.gms' }
 tasks.register('requireFossNative') {
  doLast {
+  if (!file('foss-notices/open-source/native/manifest.json').isFile()) throw new GradleException('Generate native license notices from source first.')
   if (!file('foss-libs/ffmpeg-kit.aar').isFile()) throw new GradleException('Build FFmpegKit from source using scripts/build-foss-native.sh first.')
  }
 }
@@ -31,6 +32,7 @@ def shieldAssets = tasks.register('prepareShieldAssets', Copy) {
  into(layout.buildDirectory.dir('generated/shieldAssets/laju-shield'))
 }
 android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/shieldAssets').get().asFile)
+android.sourceSets.main.assets.srcDir(file('foss-notices'))
 tasks.named('preBuild').configure { dependsOn(shieldAssets) }
 
 // Capture actual resolved artifacts and declared POM license metadata for human review.
@@ -45,7 +47,7 @@ tasks.register('auditRuntimeArtifacts') {
     def pomDir = new File(gradle.gradleUserHomeDir, "caches/modules-2/files-2.1/${id.group}/${id.module}/${id.version}")
     def poms = pomDir.exists() ? fileTree(pomDir).matching { include '**/*.pom' }.files.sort { it.path } : []
     [group:id.group, name:id.module, version:id.version, artifact:a.file.name,
-     sha256:sha(a.file), pomFiles:poms.collect { [name:it.name, sha256:sha(it), content:it.getText('UTF-8')] }]
+     sha256:sha(a.file), artifactPath:a.file.absolutePath, pomFiles:poms.collect { [name:it.name, sha256:sha(it), content:it.getText('UTF-8')] }]
    }.sort { a,b -> (a.group+':'+a.name+':'+a.version+':'+a.artifact) <=> (b.group+':'+b.name+':'+b.version+':'+b.artifact) }
   if (!modules.any { it.group == 'com.google.guava' && it.name == 'guava' && it.version == '33.8.0-android' }) throw new GradleException('Expected patched Guava not resolved')
   if (modules.any { it.group == 'com.google.guava' && it.name == 'guava' && it.version != '33.8.0-android' }) throw new GradleException('Unexpected Guava version resolved')
@@ -53,3 +55,12 @@ tasks.register('auditRuntimeArtifacts') {
   file('runtime-artifacts.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(modules))
  }
 }
+
+
+// Gather license evidence from actual archives (including nested classes.jar)
+// before packaging, not just their external POM declarations.
+tasks.register('prepareMavenNotices', Exec) {
+ dependsOn(tasks.named('auditRuntimeArtifacts'))
+ commandLine 'python3', 'scripts/prepare-maven-notices.py', projectDir.absolutePath
+}
+tasks.named('preBuild').configure { dependsOn(tasks.named('prepareMavenNotices')) }

@@ -1,4 +1,4 @@
-import pathlib, re, sys, zipfile, hashlib
+import pathlib, re, sys, zipfile, hashlib, io
 apk, aar, graph = map(pathlib.Path, sys.argv[1:4])
 deps = graph.read_text()
 assert not re.search(r'com\.google\.android\.gms:', deps), "Proprietary Play Services in resolved dependency graph"
@@ -27,6 +27,30 @@ with zipfile.ZipFile(apk) as z, zipfile.ZipFile(aar) as a:
     assert "--enable-libaom" not in flags
     assert "--enable-libdav1d" in flags
     assert all(not p.startswith("lib/armeabi-v7a/") and not p.startswith("lib/x86") for p in z.namelist())
+    # Assert the license material generated from actual source is in the APK.
+    notice_root = pathlib.Path("foss-notices")
+    native = notice_root / "open-source/native"
+    maven = notice_root / "open-source/maven"
+    assert len(list(native.glob("*.txt"))) == 11, "Missing native notices"
+    assert len(list(maven.glob("*.txt"))) >= 50, "Missing Maven notice inventory"
+    notice_files = sorted(notice_root.rglob("*.txt")) + sorted(notice_root.rglob("manifest.json"))
+    for p in notice_files:
+        dest = "assets/" + p.relative_to(notice_root).as_posix()
+        assert p.read_bytes() == z.read(dest), "APK notice differs: " + dest
+    assert z.read("assets/Guava-LICENSE.txt")
+    with zipfile.ZipFile(io.BytesIO(z.read("assets/omni.ja"))) as omni:
+        gecko_license = omni.read("chrome/toolkit/content/global/license.html")
+        assert len(gecko_license) > 10000
+        gecko_config = omni.read("modules/AppConstants.sys.mjs").decode()
+        for key in ["MOZ_APP_VERSION", "MOZ_BUILDID", "SOURCE_REVISION_URL"]:
+            m = re.search(r'\b' + key + r': "([^"]+)"', gecko_config)
+            assert m, key
+            print("Gecko", key, m.group(1))
+        assert 'MOZ_APP_VERSION: "162.0.2"' in gecko_config
+        assert 'MOZ_BUILDID: "20261218144139"' in gecko_config
+        assert 'b9752a64d66f3a56ba7c6ae2811da23650f41a50' in gecko_config
+        print("Gecko license SHA256:", hashlib.sha256(gecko_license).hexdigest())
+    print("Source-derived native notices, Maven notice inventory and embedded Gecko license: PASS")
     print("FFmpeg config:", flags)
     print("AAR native library correspondence: PASS")
 print("Proprietary Google dependency exclusion, required codecs and vorbisfile checks: PASS")

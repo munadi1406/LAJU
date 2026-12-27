@@ -6,12 +6,14 @@ GPL-3.0-only — lihat GPL-3
 https://github.com/munadi1406/LAJU
 
 FFmpeg and FFmpegKit • Arthenica contributors
-FFmpegKit source build (FFmpeg 7.1.6, RC4)
+FFmpegKit source build (FFmpeg 7.1.6, RC5)
 libvpx 1.17.0 — https://github.com/webmproject/libvpx/tree/6df3ec34557879fff673706f4a1d9fbd0f3a6f0e
 OpenH264 2.7.0 — https://github.com/cisco/openh264/tree/1bca62311e447fd9c39fc93de2c4b96cd5ce971c
 dav1d 1.5.5 — https://github.com/videolan/dav1d/tree/6c7bee685677fd997a431302be4fea8ea4017606
 Guava 33.8.0-android • Apache-2.0 (Guava-LICENSE.txt) — https://github.com/google/guava/tree/v33.8.0
 Vorbis codec retained; separate vorbisfile library excluded from FFmpeg link inputs.
+Native license texts: Tentang > Lisensi > Lisensi codec dan pustaka native (generated from source).
+Gecko license: Tentang > Lisensi > GeckoView (embedded upstream notice).
 Other native component revisions and license texts: audit/foss-rc3/approved-native-source-revisions.tsv and corresponding source artifacts.
 https://github.com/ffmpegkit-maintained/ffmpeg/tree/32dfb2eb9b4ba48ee07e2e0876775bd20d152c0b
 https://github.com/arthenica/ffmpeg-kit
@@ -35,5 +37,5 @@ https://hg.mozilla.org/releases/mozilla-release/rev/b9752a64d66f3a56ba7c6ae2811d
 microG FIDO client implementation 0.3.14.250932 — Apache-2.0
 https://github.com/microg/GmsCore/tree/a5e0d9719a0f0e3a4a8dc032a6d67199ac497782
 https://www.apache.org/licenses/LICENSE-2.0
-FOSS RC4: public binary distribution pending complete audit and physical-device testing.
+FOSS RC5: public binary distribution pending complete audit and physical-device testing.
 

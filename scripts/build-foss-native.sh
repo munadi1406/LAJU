@@ -96,3 +96,6 @@ print("Native source revisions match approved baseline")
 PY_CHECK
 cp "$root/foss-build-flags.txt" "$root/foss-source-record/"
 cp "$ANDROID_NDK_ROOT/source.properties" "$root/foss-source-record/ndk-source.properties"
+
+# Notices are generated from the precise source snapshots used by this build.
+python3 "$root/scripts/prepare-foss-notices.py" "$root"

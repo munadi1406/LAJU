@@ -31,13 +31,48 @@ class Tools {
   }).show();
  }
  void licenses(){
-  String[] titles={"GNU GPL v3 — Laju","GNU LGPL v3","Inter — SIL OFL 1.1","Smart Exception — BSD-3-Clause","Atribusi komponen"};
-  String[] files={"GPL-3","LGPL-3","Inter-LICENSE.txt","SmartException-LICENSE.txt","NOTICE.txt"};
+  String[] titles={"GNU GPL v3 — Laju","GNU LGPL v3","Inter — SIL OFL 1.1","Smart Exception — BSD-3-Clause","Guava / Apache-2.0","Atribusi komponen","Lisensi codec dan pustaka native","GeckoView — lisensi dan atribusi","Pustaka Android dan Maven"};
+  String[] files={"GPL-3","LGPL-3","Inter-LICENSE.txt","SmartException-LICENSE.txt","Guava-LICENSE.txt","NOTICE.txt"};
   new AlertDialog.Builder(a).setTitle("Lisensi open source").setItems(titles,(d,i)->{
-   try(java.util.Scanner in=new java.util.Scanner(a.getAssets().open(files[i]),"UTF-8").useDelimiter("\\A")){
-    new AlertDialog.Builder(a).setTitle(titles[i]).setMessage(in.hasNext()?in.next():"").setPositiveButton("Tutup",null).show();
-   }catch(Exception e){toast("Lisensi tidak dapat dibuka");}
+   if(i==6){nativeLicenses();return;}
+   if(i==7){geckoLicenses();return;}
+   if(i==8){mavenLicenses();return;}
+   showLicense(titles[i],files[i]);
   }).setNegativeButton("Tutup",null).show();
+ }
+ void showLicense(String title,String file){
+  try(java.util.Scanner in=new java.util.Scanner(a.getAssets().open(file),"UTF-8").useDelimiter("\\A")){
+   new AlertDialog.Builder(a).setTitle(title).setMessage(in.hasNext()?in.next():"").setPositiveButton("Tutup",null).show();
+  }catch(Exception e){toast("Lisensi tidak dapat dibuka");}
+ }
+ void nativeLicenses(){
+  String[] names={"cpu-features","dav1d","ffmpeg","ffmpegkit","lame","libiconv","libogg","libvorbis","libvpx","openh264","opus"};
+  new AlertDialog.Builder(a).setTitle("Lisensi codec dan pustaka native").setItems(names,(d,i)->showLicense(names[i],"open-source/native/"+names[i]+".txt")).setNegativeButton("Tutup",null).show();
+ }
+ void mavenLicenses(){
+  try{
+   String[] files=Arrays.stream(a.getAssets().list("open-source/maven")).filter(x->x.endsWith(".txt")).sorted().toArray(String[]::new);
+   String[] titles=Arrays.stream(files).map(x->x.substring(0,x.length()-4)).toArray(String[]::new);
+   new AlertDialog.Builder(a).setTitle("Pustaka Android dan Maven").setItems(titles,(d,i)->showLicense(titles[i],"open-source/maven/"+files[i])).setNegativeButton("Tutup",null).show();
+  }catch(Exception e){toast("Daftar lisensi tidak dapat dibuka");}
+ }
+ void geckoLicenses(){
+  // Read the license shipped by the actual Gecko engine, without loading an external page.
+  new Thread(()->{
+   try(java.util.zip.ZipInputStream in=new java.util.zip.ZipInputStream(a.getAssets().open("omni.ja"))){
+    java.util.zip.ZipEntry entry;ByteArrayOutputStream buf=new ByteArrayOutputStream();
+    boolean found=false;
+    while((entry=in.getNextEntry())!=null){
+     if(!"chrome/toolkit/content/global/license.html".equals(entry.getName()))continue;
+     byte[] block=new byte[8192];int n;
+     while((n=in.read(block))!=-1){if(buf.size()+n>2000000)throw new IOException("License too large");buf.write(block,0,n);}
+     found=true;break;
+    }
+    if(!found)throw new IOException("Gecko license missing");
+    CharSequence notice=android.text.Html.fromHtml(buf.toString("UTF-8"),android.text.Html.FROM_HTML_MODE_LEGACY);
+    a.runOnUiThread(()->{if(!a.isFinishing()&&!a.isDestroyed())new AlertDialog.Builder(a).setTitle("GeckoView — lisensi dan atribusi").setMessage(notice).setPositiveButton("Tutup",null).show();});
+   }catch(Exception e){toast("Lisensi GeckoView tidak dapat dibuka");}
+  }).start();
  }
  void stats(){
   Calendar c=Calendar.getInstance();c.set(Calendar.HOUR_OF_DAY,0);c.set(Calendar.MINUTE,0);c.set(Calendar.SECOND,0);c.set(Calendar.MILLISECOND,0);
