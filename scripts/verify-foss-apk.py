@@ -16,6 +16,8 @@ with zipfile.ZipFile(apk) as z, zipfile.ZipFile(aar) as a:
     for flag in ["--enable-gpl", "--enable-version3", "--enable-libmp3lame", "--enable-libvorbis", "--enable-libvpx", "--enable-libopenh264"]:
         assert flag in flags, "Missing FFmpeg config: " + flag
     assert "--enable-nonfree" not in flags
+    assert "--disable-decoder=magicyuv" in flags
+    assert "--enable-libwebp" not in flags
     assert all(not p.startswith("lib/armeabi-v7a/") and not p.startswith("lib/x86") for p in z.namelist())
     print("FFmpeg config:", flags)
     print("AAR native library correspondence: PASS")

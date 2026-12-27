@@ -303,11 +303,27 @@ public final class GeckoBrowser extends Activity {
    @Override public void onFullScreen(GeckoSession s,boolean on){if(t==active)setFullscreen(on);}
    @Override public void onContextMenu(GeckoSession s,int x,int y,ContextElement element){if(t==active)context(t,element);}
    @Override public void onExternalResponse(GeckoSession s,WebResponse response){
-    // Re-fetching an authenticated response would lose the original credentials. V29 handles this.
-    if(response.body!=null)try{response.body.close();}catch(IOException ignored){}
-    if(t==active&&BrowserPolicy.https(response.uri))new AlertDialog.Builder(GeckoBrowser.this).setTitle("Unduh file?")
-      .setMessage("Laju akan mencoba tautan langsung. Unduhan dengan sesi login belum didukung.")
-      .setPositiveButton("Unduh",(d,i)->{if(active==t)leave(response.uri);}).setNegativeButton("Batal",null).show();
+    if(response.body==null||t!=active||disposed||!BrowserPolicy.https(response.uri)||!response.isSecure||response.statusCode!=200){
+     closeResponse(response.body);
+     if(t==active&&BrowserPolicy.https(response.uri))toast("Respons unduhan tidak lengkap atau tidak aman. Buka tautan langsung.");
+     return;
+    }
+    String provided;
+    try{provided=Smart.filename(new java.net.URL(response.uri),response.headers.get("content-disposition"));}catch(Exception e){provided="unduhan.bin";}
+    final String name=Convert.clean(provided);
+    final long length=SessionTransfer.contentLength(response.headers.get("content-length"),response.headers.get("content-encoding"));
+    final boolean[] accepted={false};
+    AlertDialog confirm=new AlertDialog.Builder(GeckoBrowser.this).setTitle("Unduh "+name+"?")
+      .setMessage((t.priv?"File akan tersimpan di luar tab privat. ":"")+"Gunakan respons langsung dari sesi browser. Tidak ada cookie yang disalin. Jika terputus, buka tautan kembali.")
+      .setPositiveButton("Unduh",(d,i)->{
+       if(active!=t||disposed||!Worker.allowed(this)){toast("Sesi berubah atau Wi-Fi diperlukan");return;}
+       Worker.load(this);Worker.Job j=new Worker.Job(this,"local://browser-session",name,UUID.randomUUID().toString());
+       j.sessionOnly=true;j.sessionStream=response.body;j.total=length;
+       Worker.jobs.add(j);Worker.persist(this);
+       try{startForegroundService(new Intent(this,Worker.class));accepted[0]=true;toast("Unduhan sesi browser ditambahkan");goMain("");}
+       catch(RuntimeException e){Worker.jobs.remove(j);j.closeSession();Worker.persist(this);toast("Unduhan tidak dapat dimulai");}
+      }).setNegativeButton("Batal",null).create();
+    confirm.setOnDismissListener(d->{if(!accepted[0])closeResponse(response.body);});confirm.show();
    }
    @Override public void onCrash(GeckoSession s){recover(t);}
    @Override public void onKill(GeckoSession s){recover(t);}
@@ -317,6 +333,7 @@ public final class GeckoBrowser extends Activity {
    @Override public GeckoResult<PromptResponse> onFilePrompt(GeckoSession s,FilePrompt p){return pickFile(t,p);}
   });
  }
+ private static void closeResponse(InputStream in){if(in!=null)new Thread(()->{try{in.close();}catch(IOException ignored){}},"laju-close-response").start();}
  private void setTabActive(Tab t,boolean on){
   if(t.session.isOpen()&&t.attachedActive!=on){t.attachedActive=on;t.session.setActive(on);}
  }

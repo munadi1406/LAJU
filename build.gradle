@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '9.4.0' }
 android {
  namespace 'id.munadi.laju'
  compileSdk { version = release(37) { minorApiLevel = 2 } }
- defaultConfig { applicationId 'id.munadi.laju.axelia.v21.b007.foss'; minSdk 29; targetSdk 35; versionCode 44; versionName '25.0-FOSS-audit-rc1'; ndk { abiFilters 'arm64-v8a' } }
+ defaultConfig { applicationId 'id.munadi.laju.axelia.v21.b007.foss'; minSdk 29; targetSdk 35; versionCode 45; versionName '25.0-FOSS-audit-rc2'; ndk { abiFilters 'arm64-v8a' } }
  packaging { jniLibs { useLegacyPackaging = true } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

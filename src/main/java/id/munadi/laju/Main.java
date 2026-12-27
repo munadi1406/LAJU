@@ -84,8 +84,11 @@ public class Main extends Activity {
  }
  void more(Job j){
   boolean done=DONE.equals(j.state);
+  if(j.sessionOnly&&!done){
+   new AlertDialog.Builder(this).setTitle(j.name).setMessage("Unduhan memakai respons sesi browser, tidak menyimpan cookie atau URL. Jika sesi berakhir, buka tautan kembali dari browser.").setNegativeButton("Tutup",null).setPositiveButton("Batalkan / hapus",(d,k)->{if(SAVE.equals(j.state))return;j.version++;j.closeSession();jobs.remove(j);if(!j.busy)j.erase();persist(this);render();}).show();return;
+  }
   if(j.url.startsWith("local://")){
-   String[] local={"Konversi lagi","Bagikan file","Putar media","Cek SHA-256","Salin ke ruang privat","Audio latar belakang","Hapus dari riwayat"};
+   String[] local={j.sessionOnly?"Konversi":"Konversi lagi","Bagikan file","Putar media","Cek SHA-256","Salin ke ruang privat","Audio latar belakang","Hapus dari riwayat"};
    new AlertDialog.Builder(this).setTitle(j.name).setItems(local,(dialog,k)->{
     if(k==6)removeEntry(j);if(k==0)convertJob(j);if(k==1)sendFile(j);if(k==2)play(j);if(k==3)verify(j);if(k==4)locker.save(j);
     if(k==5)startForegroundService(new Intent(this,Audio.class).setData(Uri.parse(j.result)).putExtra("title",j.name));
@@ -205,8 +208,8 @@ public class Main extends Activity {
    }
    boolean go=false;
    for(Job j:jobs){
-    if(i==0&&(RUN.equals(j.state)||WAIT.equals(j.state)||j.due>0)){Timed.cancel(this,j);j.version++;j.recover=false;j.state=PAUSE;}
-    if((i==1&&PAUSE.equals(j.state))||(i==2&&j.state.startsWith("Gagal"))){Timed.cancel(this,j);j.recover=false;j.state=WAIT;go=true;}
+    if(i==0&&(RUN.equals(j.state)||WAIT.equals(j.state)||j.due>0)){Timed.cancel(this,j);j.version++;j.recover=false;j.closeSession();j.state=j.sessionOnly&&!j.ready?"Gagal • Buka tautan di browser lagi":PAUSE;}
+    if((!j.sessionOnly||j.ready)&&((i==1&&PAUSE.equals(j.state))||(i==2&&j.state.startsWith("Gagal")))){Timed.cancel(this,j);j.recover=false;j.state=WAIT;go=true;}
    }
    if(go)start();else{persist(this);render();}
   }).show();
@@ -398,7 +401,7 @@ public class Main extends Activity {
   if(!save){
    boolean active=running||WAIT.equals(j.state)||j.due>0;
    menu.setText(active?"Ⅱ":"▷");menu.setTextSize(18);menu.setContentDescription(active?"Jeda":"Lanjut");
-   menu.setOnClickListener(v->{if(!active&&(j.state.contains("HTTP 403")||j.state.contains("HTTP 404"))){new AlertDialog.Builder(this).setTitle("Periksa tautan").setMessage(j.state).setPositiveButton("Ganti tautan",(d,k)->{EditText t=new EditText(this);t.setHint("https://");new AlertDialog.Builder(this).setView(t).setPositiveButton("Periksa",(x,y)->{String u=t.getText().toString().trim();if(Smart.valid(u))replaceLink(j,u);else Toast.makeText(this,"Gunakan tautan HTTPS",0).show();}).show();}).setNegativeButton("Tutup",null).setNeutralButton("Coba lagi",(d,k)->{j.state=WAIT;start();}).show();return;}if(active){Timed.cancel(this,j);j.version++;j.recover=false;j.state=PAUSE;persist(this);render();}else{j.state=WAIT;start();}});
+   menu.setOnClickListener(v->{if(j.sessionOnly&&!active&&!j.ready){Toast.makeText(this,"Buka tautan di browser lagi",1).show();return;}if(!active&&(j.state.contains("HTTP 403")||j.state.contains("HTTP 404"))){new AlertDialog.Builder(this).setTitle("Periksa tautan").setMessage(j.state).setPositiveButton("Ganti tautan",(d,k)->{EditText t=new EditText(this);t.setHint("https://");new AlertDialog.Builder(this).setView(t).setPositiveButton("Periksa",(x,y)->{String u=t.getText().toString().trim();if(Smart.valid(u))replaceLink(j,u);else Toast.makeText(this,"Gunakan tautan HTTPS",0).show();}).show();}).setNegativeButton("Tutup",null).setNeutralButton("Coba lagi",(d,k)->{j.state=WAIT;start();}).show();return;}if(active){Timed.cancel(this,j);j.version++;j.recover=false;j.closeSession();j.state=j.sessionOnly&&!j.ready?"Gagal • Buka tautan di browser lagi":PAUSE;persist(this);render();}else{j.state=WAIT;start();}});
    title.setOnClickListener(v->more(j));
   }
   gap(list,6);
@@ -426,7 +429,7 @@ public class Main extends Activity {
    }
    ArrayList<Job> visible=new ArrayList<>();
    for(Job j:jobs){
-    boolean converted=j.url.startsWith("local://");
+    boolean converted="local://converter".equals(j.url);
     if(dashboard.page==2&&converted||dashboard.page==3&&!converted)continue;
     if((filter==0||(filter==2)==DONE.equals(j.state))&&Catalog.match(j.name,Uri.parse(j.url).getHost(),kind,query))visible.add(j);
    }

@@ -27,6 +27,11 @@ class TestAuditRepair implements Fast.Watch{
   System.out.println("Vault: round-trip, tampering, truncation, trailing bytes OK");
  }
  public static void main(String[] args)throws Exception{
+  byte[] session={1,2,3};ByteArrayOutputStream target=new ByteArrayOutputStream();
+  SessionTransfer.copy(new ByteArrayInputStream(session),target,3,()->true,n->{},new Fast.Gate(0));
+  ok(Arrays.equals(session,target.toByteArray()));boolean incomplete=false;
+  try{SessionTransfer.copy(new ByteArrayInputStream(session),new ByteArrayOutputStream(),4,()->true,n->{},new Fast.Gate(0));}catch(EOFException e){incomplete=true;}ok(incomplete);
+  ok(SessionTransfer.contentLength("12","gzip")==-1&&SessionTransfer.contentLength("12","identity")==12);
   vault();ok(SafeNames.limit("a".repeat(80)+".pdf",65).endsWith(".pdf"));ok(SafeNames.limit("a".repeat(80)+".pdf",65).length()==65);
   byte[] ts=new byte[188*3];for(int i=0;i<ts.length;i+=188)ts[i]=0x47;
   AtomicInteger a=new AtomicInteger(),b=new AtomicInteger();
