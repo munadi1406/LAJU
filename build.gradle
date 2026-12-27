@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '9.4.0' }
 android {
  namespace 'id.munadi.laju'
  compileSdk { version = release(37) { minorApiLevel = 2 } }
- defaultConfig { applicationId 'id.munadi.laju.axelia.v21.beta'; minSdk 29; targetSdk 35; versionCode 35; versionName '25.0-beta03'; ndk { abiFilters 'arm64-v8a', 'armeabi-v7a'; if (!project.hasProperty('phoneOnly')) abiFilters 'x86_64' } }
+ defaultConfig { applicationId 'id.munadi.laju.axelia.v21.beta'; minSdk 29; targetSdk 35; versionCode 36; versionName '25.0-beta04'; ndk { abiFilters 'arm64-v8a', 'armeabi-v7a'; if (!project.hasProperty('phoneOnly')) abiFilters 'x86_64' } }
  packaging { jniLibs { useLegacyPackaging = true } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
@@ -12,3 +12,11 @@ dependencies {
  implementation 'com.moizhassan.ffmpeg:ffmpeg-kit-16kb:6.1.1'
  implementation 'com.arthenica:smart-exception-java:0.2.1'
 }
+
+// Bundle the existing attributed AdAway list for the built-in WebExtension.
+def shieldAssets = tasks.register('prepareShieldAssets', Copy) {
+ from('src/main/assets/adaway.txt') { rename { 'hosts.txt' } }
+ into(layout.buildDirectory.dir('generated/shieldAssets/laju-shield'))
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/shieldAssets').get().asFile)
+tasks.named('preBuild').configure { dependsOn(shieldAssets) }

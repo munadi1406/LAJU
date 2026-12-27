@@ -175,7 +175,7 @@ public class Main extends Activity {
   dashboard=new Dashboard(this,frame);
   dashboard.mode=b==null?-1:b.getInt("mode",-1);
   int first=b!=null?b.getInt("page",0):getIntent().getBooleanExtra("convert",false)?3:prefs.getInt("initial",0);dashboard.go(first==1?0:first);if(first==1)dashboard.go(1);
-  if(b==null){share(getIntent());if(!started&&Intent.ACTION_MAIN.equals(getIntent().getAction())){started=true;Intro.show(this);}}
+  if(b==null){String from=getIntent().getStringExtra("fromBrowser");if(Smart.valid(from))add(from);else share(getIntent());if(!started&&Intent.ACTION_MAIN.equals(getIntent().getAction())){started=true;Intro.show(this);}}
  }
  protected void onNewIntent(Intent i){super.onNewIntent(i);if(i.hasExtra("fromBrowser")){String url=i.getStringExtra("fromBrowser");if(Smart.valid(url))add(url);return;}if(i.getBooleanExtra("convert",false))dashboard.go(3);share(i);}
  protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("page",dashboard.page);b.putInt("mode",dashboard.mode);}

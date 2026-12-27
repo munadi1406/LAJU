@@ -14,7 +14,7 @@ public class Player extends Activity{
  VideoView video;MediaPlayer mp;FrameLayout root;LinearLayout controls,top,bottom;
  TextView play,clock,caption,tip;SeekBar seek;ProgressBar wait;
  SharedPreferences prefs,positions;String source,url,key;
- Handler h=new Handler(Looper.getMainLooper());boolean ready,drag,locked,holding,playing=true,wasPlaying;
+ Handler h=new Handler(Looper.getMainLooper());boolean ready,drag,locked,holding,playing=true,wasPlaying,privatePlayback;
  int saved,speed,fit,offset,subSize=1;float zoom=1;
  final float[] rates={.25f,.5f,.75f,1,1.25f,1.5f,1.75f,2,2.5f,3};
  List<Captions.Cue> cues=Collections.emptyList();boolean external;
@@ -35,6 +35,7 @@ public class Player extends Activity{
  }};
  public void onCreate(Bundle state){
   super.onCreate(state);prefs=getSharedPreferences("prefs",0);positions=getSharedPreferences("play24",0);
+  privatePlayback=getIntent().getBooleanExtra("privatePlayback",false);if(privatePlayback)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   source=getIntent().getDataString();if(source==null||!(Smart.valid(source)||source.startsWith("content://"))){finish();return;}
   speed=prefs.getInt("speed24",3);subSize=prefs.getInt("font24",1);key=java.util.UUID.nameUUIDFromBytes(source.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
   root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);setContentView(root);
@@ -55,9 +56,9 @@ public class Player extends Activity{
   seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar s,int p,boolean user){if(user)clock.setText(duration(p));}public void onStartTrackingTouch(SeekBar s){drag=true;h.removeCallbacks(hide);}public void onStopTrackingTouch(SeekBar s){if(ready)video.seekTo(s.getProgress());drag=false;show();}});
   video.setOnPreparedListener(m->{mp=m;ready=true;wait.setVisibility(8);if(saved>0&&saved<m.getDuration())video.seekTo(saved);if(playing){video.start();rate(rates[speed]);}show();});
   video.setOnInfoListener((m,what,extra)->{if(what==701)wait.setVisibility(0);if(what==702)wait.setVisibility(8);return false;});
-  video.setOnCompletionListener(m->{playing=false;positions.edit().remove(key).apply();show();});
+  video.setOnCompletionListener(m->{playing=false;if(!privatePlayback)positions.edit().remove(key).apply();show();});
   video.setOnErrorListener((m,x,y)->{ready=false;wait.setVisibility(8);toast("Media tidak dapat diputar. Periksa format atau tautan.");visible(true);return true;});
-  variants.put(source,"Otomatis");load(source,state!=null?state.getInt("position"):prefs.getBoolean("resume24",true)?positions.getInt(key,0):0);tick.run();
+  variants.put(source,"Otomatis");load(source,state!=null?state.getInt("position"):!privatePlayback&&prefs.getBoolean("resume24",true)?positions.getInt(key,0):0);tick.run();
   if(Streams.playlist(source))new Thread(()->{try{Map<String,String> v=Streams.read(source).options;runOnUiThread(()->{if(!isDestroyed())variants.putAll(v);});}catch(Exception ignored){}}).start();
  }
  void load(String target,int pos){url=target;saved=pos;ready=false;mp=null;wait.setVisibility(0);video.setVideoURI(Uri.parse(url));}
@@ -118,7 +119,7 @@ public class Player extends Activity{
  public void onPictureInPictureModeChanged(boolean pip,android.content.res.Configuration c){super.onPictureInPictureModeChanged(pip,c);if(pip)visible(false);else show();}
  public void onConfigurationChanged(android.content.res.Configuration c){super.onConfigurationChanged(c);video.post(this::resize);}
  protected void onSaveInstanceState(Bundle s){super.onSaveInstanceState(s);s.putInt("position",ready?video.getCurrentPosition():saved);}
- protected void onPause(){if(ready){saved=video.getCurrentPosition();if(prefs.getBoolean("resume24",true)&&video.getDuration()-saved>3000)positions.edit().putInt(key,saved).apply();if(!isInPictureInPictureMode()){wasPlaying=playing;video.pause();}}super.onPause();}
+ protected void onPause(){if(ready){saved=video.getCurrentPosition();if(!privatePlayback&&prefs.getBoolean("resume24",true)&&video.getDuration()-saved>3000)positions.edit().putInt(key,saved).apply();if(!isInPictureInPictureMode()){wasPlaying=playing;video.pause();}}super.onPause();}
  protected void onResume(){super.onResume();if(ready&&wasPlaying){video.start();rate(rates[speed]);wasPlaying=false;}}
  protected void onDestroy(){h.removeCallbacksAndMessages(null);video.stopPlayback();super.onDestroy();}
 }

@@ -1,4 +1,4 @@
-# Laju Browser 2.0 — v25.0-beta03
+# Laju Browser 2.0 — v25.0-beta04
 
 Experimental branch, not the stable release. Android app ID is
 `id.munadi.laju.axelia.v21.beta`: install beside 24.3, do not overwrite the
@@ -86,3 +86,44 @@ may need a reload or app restart. The Android HTTPS diagnostic continues to
 use the system resolver; legacy WebView and download-manager DNS are unchanged.
 TLS validation and Safe Browsing are unchanged. DNS selection does not guarantee
 site access. Test each mode and restart persistence on a physical device.
+
+## Beta 04: Laju Shield, page tools and lazy restoration
+
+- Built-in local WebExtension (Manifest V2) adds blocking of third-party
+  requests to domains in the existing bundled AdAway hosts list. Network
+  blocking covers scripts, images, frames, XHR, fonts, media and stylesheets.
+  Top-level intentional navigation and same-host resources are not blocked
+  by the extension, while existing native popup guards and Gecko tracking
+  protection remain available. A narrow cosmetic filter hides common explicit
+  advertising elements. No remote code or bypass of site authentication/DRM.
+- Android UI controls network and cosmetic filtering, persists exact-host
+  exceptions (only editable from normal tabs), and shows extension readiness
+  and runtime-only counts. Changes are applied after extension acknowledgement
+  or a timeout; existing pages may need reload. Users can manually update the
+  original AdAway domain list over HTTPS; validation retains the previous list
+  on error. No browsing history or request URLs are persisted by the extension.
+- Secure DNS settings and strict certificate validation from beta03 remain.
+- SmartLink scans the active top-level document on explicit request, including
+  visible DOM direct file links and HTML5 media sources. Results must be valid
+  HTTPS URLs and user-confirmed; authenticated/DRM/blob media and arbitrary
+  script URLs are not exported. The existing manager re-fetches direct URLs
+  using its own network stack; session cookies are not transferred.
+- HTML5 top-level media speed, seek and internal text-track controls.
+  Direct, compatible media may open the existing Laju Player for quality
+  variants, external subtitles, PiP and playback controls. HTML5 widgets in
+  cross-origin frames and proprietary adaptive players may not expose these
+  controls; the separate player does not inherit browser cookies or Gecko DNS.
+  Private playback requires confirmation and does not save resume position.
+- Lazy session restore: only selected tab loads at startup. Other restored
+  tabs load on selection. Live tabs retain existing session behavior and
+  the eight-tab cap. Improved toolbar icons and fullscreen media entry.
+- AdAway list attribution stays under CC BY 3.0, separate from GPL-3.0-only
+  Laju code. No new external binary or library dependency introduced.
+
+Run `node TestLajuShield.js` for simulated extension request/exception/CSS
+and media behavior, alongside `bash verify.sh src/main/assets/adaway.txt`.
+Device acceptance is still required: confirm extension-ready state and a
+nonzero network-block count, compare known advertising pages with exceptions
+on/off, update list, test private tabs, DNS settings, full-screen media,
+SmartLink, and restored tab selection. This is domain filtering with a limited
+cosmetic rule set, not complete EasyList/uBlock Origin parity.
