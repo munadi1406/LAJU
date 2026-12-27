@@ -56,6 +56,7 @@ class MediaTools {
       ZipOutputStream zip=compress?null:new ZipOutputStream(os)){
    if(input.getPageCount()>(compress?35:300))throw new IOException("Terlalu banyak halaman");
    Convert.pages=input.getPageCount();for(int i=0;i<input.getPageCount();i++){
+    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
     try(PdfRenderer.Page p=input.openPage(i)){
      float scale=(compress?(q<50?720:1050):1700f)/Math.max(p.getWidth(),p.getHeight());
      Bitmap b=Bitmap.createBitmap(Math.max(1,(int)(scale*p.getWidth())),Math.max(1,(int)(scale*p.getHeight())),Bitmap.Config.ARGB_8888);

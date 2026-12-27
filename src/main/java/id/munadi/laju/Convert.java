@@ -15,6 +15,7 @@ public class Convert extends Service {
  static volatile String status="";
  static volatile int pending,pages,complete;
  static volatile long revision;
+ volatile boolean closed;
  ExecutorService pool=Executors.newSingleThreadExecutor();
  Handler ui=new Handler(Looper.getMainLooper());
  static String clean(String s){
@@ -22,7 +23,7 @@ public class Convert extends Service {
   s=s.replaceAll("[^\\p{L}\\p{N}_ .()-]","_").trim();
   if(s.startsWith("."))s="file"+s;
   if(s.isEmpty())s="file";
-  return s.length()>65?s.substring(0,65):s;
+  return SafeNames.limit(s,65);
  }
  static String name(Context a,Uri u){
   try(Cursor c=a.getContentResolver().query(u,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -43,7 +44,7 @@ public class Convert extends Service {
    String message;
    try{
     Uri uri=i.getData();String n=name(this,uri);
-    pages=complete=0;status="Memproses "+n;revision++;
+    if(closed||Thread.currentThread().isInterrupted())return;pages=complete=0;status="Memproses "+n;revision++;
     getSystemService(NotificationManager.class).notify(21,notice(status));
     long[] sizes=new long[2];int count=run(uri,n,i.getStringExtra("fmt"),i.getIntExtra("q",78),sizes,i.getBooleanExtra("compress",false));
     message=sizes[0]>0?Savings.report(sizes[0],sizes[1])+" • "+android.text.format.Formatter.formatFileSize(this,sizes[0])+" → "+android.text.format.Formatter.formatFileSize(this,sizes[1]):count+" file disimpan di Download/Laju/Convert";
@@ -53,7 +54,7 @@ public class Convert extends Service {
    }
    String text=message;
    ui.post(()->{
-    pending--;if(pending==0){pages=complete=0;status=text;stopForeground(true);stopSelfResult(id);if(getSharedPreferences("prefs",0).getBoolean("notify24",true))getSystemService(NotificationManager.class).notify(22,notice(text));}
+    if(closed)return;pending--;if(pending==0){pages=complete=0;status=text;stopForeground(true);stopSelfResult(id);if(getSharedPreferences("prefs",0).getBoolean("notify24",true))getSystemService(NotificationManager.class).notify(22,notice(text));}
     revision++;android.widget.Toast.makeText(this,text,1).show();
    });
   });
@@ -92,12 +93,14 @@ public class Convert extends Service {
    else if(fmt.startsWith("pdf_"))MediaTools.pdf(src,dst,q,extension.equals("pdf"));
    else if(fmt.startsWith("doc_"))MediaTools.document(src,name,dst,extension);
    else MediaTools.media(src,dst,extension,q);
+   if(closed||Thread.currentThread().isInterrupted())throw new InterruptedIOException();
    if(dst.length()==0)throw new IOException("Tidak ada hasil");
    if(compress||fmt.equals("zip")||fmt.equals("pdf_pdf")){sizes[0]=src.length();sizes[1]=dst.length();}
    publish(dst,clean(name.replaceFirst("\\.[^.]+$",""))+"_Laju."+extension,sizes[0]);return 1;
   }finally{src.delete();dst.delete();}
  }
  void publish(File file,String name,long original)throws Exception{
+  if(closed||Thread.currentThread().isInterrupted())throw new InterruptedIOException();
   ContentResolver cr=getContentResolver();ContentValues val=new ContentValues();
   val.put("_display_name",name);val.put("relative_path","Download/Laju/Convert");val.put("is_pending",1);
   val.put("mime_type",URLConnectionHelper.type(name));
@@ -116,6 +119,6 @@ public class Convert extends Service {
   });
  }
  public void onTimeout(int id,int type){stopSelf();}
- public void onDestroy(){pool.shutdownNow();super.onDestroy();}
+ public void onDestroy(){closed=true;pool.shutdownNow();com.arthenica.ffmpegkit.FFmpegKit.cancel();pending=pages=complete=0;if(status.startsWith("Memproses")||status.startsWith("Menyiapkan"))status="Konversi dihentikan";revision++;super.onDestroy();}
  public IBinder onBind(Intent intent){return null;}
 }

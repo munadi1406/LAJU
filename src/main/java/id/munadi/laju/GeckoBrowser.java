@@ -88,7 +88,12 @@ public final class GeckoBrowser extends Activity {
    runtime=GeckoRuntime.create(getApplicationContext(),settings);
   }
   makeUi();
-  try(InputStream in=getAssets().open("adaway.txt")){AdList.domains=AdList.parse(in);}catch(IOException ignored){}
+  new Thread(()->{
+   try{File cache=new File(getFilesDir(),"adaway-hosts");Set<String> cached=cache.isFile()?AdList.parse(new FileInputStream(cache)):Collections.emptySet();
+    if(cached.size()>=500)AdList.domains=cached;
+    else if(AdList.domains.isEmpty())try(InputStream in=getAssets().open("adaway.txt")){AdList.domains=AdList.parse(in);}
+   }catch(IOException e){try(InputStream in=getAssets().open("adaway.txt")){if(AdList.domains.isEmpty())AdList.domains=AdList.parse(in);}catch(IOException ignored){}}
+  },"laju-filter-load").start();
   if(filter==null)filter=new GeckoShield(store);
   filter.attach(()->{if(!disposed)for(Tab t:tabs)bindPage(t);});
   filter.start(runtime);
@@ -243,7 +248,7 @@ public final class GeckoBrowser extends Activity {
      if(t!=active||paused||disposed||navigationPrompt!=null||t.redirects>=3){recordBlocked(t,request.uri);return GeckoResult.fromValue(AllowOrDeny.DENY);}
      return askNavigation(t,request.uri,newWindow);
     }
-    if(decision==BrowserPolicy.Decision.BLOCK){recordBlocked(t,request.uri);return GeckoResult.fromValue(AllowOrDeny.DENY);}
+    if(decision==BrowserPolicy.Decision.BLOCK){if(active==t&&!BrowserPolicy.https(request.uri))toast("Laju hanya mengizinkan alamat HTTPS");recordBlocked(t,request.uri);return GeckoResult.fromValue(AllowOrDeny.DENY);}
     if(newWindow&&protect)grantPopup(t,request.uri);
     return GeckoResult.fromValue(AllowOrDeny.ALLOW);
    }
@@ -419,7 +424,7 @@ public final class GeckoBrowser extends Activity {
   top.setVisibility(chrome?View.VISIBLE:View.GONE);bottom.setVisibility(chrome?View.VISIBLE:View.GONE);
   progress.setVisibility(chrome&&active.loading&&!active.home?View.VISIBLE:View.GONE);progress.setProgress(active.progress);
   boolean blockedRecently=chrome&&!active.home&&!active.blockedTarget.isEmpty()&&SystemClock.elapsedRealtime()-active.blockedAt<5000;
-  status.setText(blockedRecently?"Laju Shield menahan pengalihan atau pop-up • Ketuk untuk pengaturan":"");status.setVisibility(blockedRecently?View.VISIBLE:View.GONE);
+  status.setText(blockedRecently?(active.blockedTarget.startsWith("http://")?"Alamat HTTP tidak aman. Laju hanya mengizinkan HTTPS.":"Laju Shield menahan pengalihan atau pop-up • Ketuk untuk pengaturan"):"");status.setVisibility(blockedRecently?View.VISIBLE:View.GONE);
   if(active.home){page.setVisibility(View.GONE);if(home.getVisibility()!=View.VISIBLE||home.getChildCount()==0)drawHome();home.setVisibility(View.VISIBLE);}
   else{home.setVisibility(View.GONE);page.setVisibility(View.VISIBLE);}
   boolean failed=chrome&&!active.home&&!active.error.isEmpty();
@@ -632,7 +637,7 @@ public final class GeckoBrowser extends Activity {
   TextView note=new TextView(this);note.setText(t.priv?"Pengecualian situs tidak dapat disimpan dari tab privat.":"Pengecualian tersimpan per domain. Aktifkan jika login, video atau tautan terganggu.");body.addView(note);
   Button update=new Button(this);update.setAllCaps(false);update.setText("Perbarui daftar domain");body.addView(update);
   TextView listDate=new TextView(this);listDate.setText(filter.lastUpdate());body.addView(listDate);
-  update.setOnClickListener(v->{update.setEnabled(false);listDate.setText("Memeriksa daftar AdAway…");filter.refresh(result->{if(disposed)return;update.setEnabled(true);listDate.setText(result+"\n"+filter.lastUpdate());toast(result);});});
+  update.setOnClickListener(v->{update.setEnabled(false);listDate.setText("Memeriksa daftar AdAway…");filter.refresh(result->{if(disposed)return;update.setEnabled(true);listDate.setText(result+"\n"+filter.lastUpdate());toast(result);});new Thread(()->{try{AdList.refresh(getFilesDir(),true);}catch(IOException ignored){}},"laju-native-filter-update").start();});
   new AlertDialog.Builder(this).setTitle("AdBlock • Laju Shield").setView(sc).setNegativeButton("Tutup",null).setPositiveButton("Terapkan",(d,i)->{
    if(!host.isEmpty()&&!t.priv){if(exception.isChecked()){if(exceptions.size()>=256&&!exceptions.contains(host)){toast("Daftar pengecualian penuh");return;}exceptions.add(host);}else exceptions.remove(host);}
    filter.setStrict(strict.isChecked());
@@ -698,7 +703,7 @@ public final class GeckoBrowser extends Activity {
  }
  private void menu(){
   if(active==null)return;Tab t=active;
-  String[] choices={"Tab baru","Tab privat baru","Riwayat","Bookmark","Simpan bookmark",t.desktop?"Situs seluler":"Situs desktop","Bagikan halaman","Unduh tautan","Mesin pencari","Perlindungan","Browser lama (WebView)","DNS aman","SmartLink • cari file","Kontrol media"};
+  String[] choices={"Tab baru","Tab privat baru","Riwayat","Bookmark","Simpan bookmark",t.desktop?"Situs seluler":"Situs desktop","Bagikan halaman","Unduh tautan","Mesin pencari","Perlindungan","DNS aman","SmartLink • cari file","Kontrol media"};
   new AlertDialog.Builder(this).setTitle("Menu browser").setItems(choices,(d,i)->{
    switch(i){
     case 0:addTab(false,"",true);break;case 1:addTab(true,"",true);break;
@@ -710,10 +715,9 @@ public final class GeckoBrowser extends Activity {
     case 7:if(BrowserPolicy.https(t.url))leave(t.url);break;
     case 8:new AlertDialog.Builder(this).setTitle("Mesin pencari").setSingleChoiceItems(new String[]{"Google","DuckDuckGo"},prefs.getBoolean("duck",false)?1:0,(x,j)->{prefs.edit().putBoolean("duck",j==1).apply();x.dismiss();}).show();break;
     case 9:protection();break;
-    case 10:startActivity(new Intent(this,Browser.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));break;
-    case 11:dnsDialog();break;
-    case 12:scanPage(false);break;
-    case 13:scanPage(true);break;
+    case 10:dnsDialog();break;
+    case 11:scanPage(false);break;
+    case 12:scanPage(true);break;
    }
   }).show();
  }

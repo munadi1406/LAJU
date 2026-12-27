@@ -160,7 +160,7 @@ public class Main extends Activity {
   t.setOnClickListener(v->{v.setScaleX(.96f);v.setScaleY(.96f);v.animate().scaleX(1).scaleY(1).setDuration(150).start();action.run();});return t;
  }
  public void onCreate(Bundle b){
-  super.onCreate(b);load(this);locker=new Locker(this);extras=new Tools(this);
+  super.onCreate(b);load(this);locker=new Locker(this);extras=new Tools(this);if(b!=null)locker.restore(b);Timed.scheduleQueue(this);
   prefs=getSharedPreferences("prefs",0);dark=prefs.getBoolean("dark",false);
   if(dark){paper=canvas=0xff101114;body=0xfff4f5f8;grey=0xffb9bcc3;pale=0xff24262b;line=0xff34363c;blue=0xff91afff;}
   try{regular=Typeface.createFromAsset(getAssets(),"inter.ttf");strong=Typeface.create(regular,650,false);}catch(Exception ignored){}
@@ -178,7 +178,7 @@ public class Main extends Activity {
   if(b==null){String from=getIntent().getStringExtra("fromBrowser");if(Smart.valid(from))add(from);else share(getIntent());if(!started&&Intent.ACTION_MAIN.equals(getIntent().getAction())){started=true;Intro.show(this);}}
  }
  protected void onNewIntent(Intent i){super.onNewIntent(i);if(i.hasExtra("fromBrowser")){String url=i.getStringExtra("fromBrowser");if(Smart.valid(url))add(url);return;}if(i.getBooleanExtra("convert",false))dashboard.go(3);share(i);}
- protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("page",dashboard.page);b.putInt("mode",dashboard.mode);}
+ protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putInt("page",dashboard.page);b.putInt("mode",dashboard.mode);locker.saveState(b);}
  public void onBackPressed(){if(dashboard.page!=0)dashboard.go(0);else moveTaskToBack(true);}
  String eta(long seconds){
   return seconds<60?seconds+" dtk lagi":seconds<3600?(seconds/60)+" mnt lagi":(seconds/3600)+" jam "+(seconds%3600/60)+" mnt";
@@ -205,8 +205,8 @@ public class Main extends Activity {
    }
    boolean go=false;
    for(Job j:jobs){
-    if(i==0&&(RUN.equals(j.state)||WAIT.equals(j.state)||j.due>0)){Timed.cancel(this,j);j.version++;j.state=PAUSE;}
-    if((i==1&&PAUSE.equals(j.state))||(i==2&&j.state.startsWith("Gagal"))){j.state=WAIT;go=true;}
+    if(i==0&&(RUN.equals(j.state)||WAIT.equals(j.state)||j.due>0)){Timed.cancel(this,j);j.version++;j.recover=false;j.state=PAUSE;}
+    if((i==1&&PAUSE.equals(j.state))||(i==2&&j.state.startsWith("Gagal"))){Timed.cancel(this,j);j.recover=false;j.state=WAIT;go=true;}
    }
    if(go)start();else{persist(this);render();}
   }).show();
@@ -379,6 +379,7 @@ public class Main extends Activity {
   if(done){
    String date=android.text.format.DateUtils.isToday(j.created)?android.text.format.DateFormat.getTimeFormat(this).format(new Date(j.created)):android.text.format.DateFormat.getMediumDateFormat(this).format(new Date(j.created));
    label(c,size(j.n)+" · "+date,13,grey,false);
+   if(j.total<0)label(c,"Ukuran sumber tidak terverifikasi",12,grey,false);
    if(j.original>0)label(c,Savings.report(j.original,j.n)+" · "+size(j.original)+" → "+size(j.n),13,blue,true);
    title.setOnClickListener(v->openResult(j));title.setOnLongClickListener(v->{more(j);return true;});refresh.add(()->{});return;
   }
@@ -397,7 +398,7 @@ public class Main extends Activity {
   if(!save){
    boolean active=running||WAIT.equals(j.state)||j.due>0;
    menu.setText(active?"Ⅱ":"▷");menu.setTextSize(18);menu.setContentDescription(active?"Jeda":"Lanjut");
-   menu.setOnClickListener(v->{if(!active&&(j.state.contains("HTTP 403")||j.state.contains("HTTP 404"))){new AlertDialog.Builder(this).setTitle("Periksa tautan").setMessage(j.state).setPositiveButton("Ganti tautan",(d,k)->{EditText t=new EditText(this);t.setHint("https://");new AlertDialog.Builder(this).setView(t).setPositiveButton("Periksa",(x,y)->{String u=t.getText().toString().trim();if(Smart.valid(u))replaceLink(j,u);else Toast.makeText(this,"Gunakan tautan HTTPS",0).show();}).show();}).setNegativeButton("Tutup",null).setNeutralButton("Coba lagi",(d,k)->{j.state=WAIT;start();}).show();return;}if(active){Timed.cancel(this,j);j.version++;j.state=PAUSE;persist(this);render();}else{j.state=WAIT;start();}});
+   menu.setOnClickListener(v->{if(!active&&(j.state.contains("HTTP 403")||j.state.contains("HTTP 404"))){new AlertDialog.Builder(this).setTitle("Periksa tautan").setMessage(j.state).setPositiveButton("Ganti tautan",(d,k)->{EditText t=new EditText(this);t.setHint("https://");new AlertDialog.Builder(this).setView(t).setPositiveButton("Periksa",(x,y)->{String u=t.getText().toString().trim();if(Smart.valid(u))replaceLink(j,u);else Toast.makeText(this,"Gunakan tautan HTTPS",0).show();}).show();}).setNegativeButton("Tutup",null).setNeutralButton("Coba lagi",(d,k)->{j.state=WAIT;start();}).show();return;}if(active){Timed.cancel(this,j);j.version++;j.recover=false;j.state=PAUSE;persist(this);render();}else{j.state=WAIT;start();}});
    title.setOnClickListener(v->more(j));
   }
   gap(list,6);

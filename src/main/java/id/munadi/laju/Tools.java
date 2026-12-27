@@ -16,7 +16,7 @@ class Tools {
   new AlertDialog.Builder(a).setTitle("Alat Laju").setItems(labels,(d,i)->{
    if(i==0)stats();
    if(i==1)a.locker.show();
-   if(i==2)new AlertDialog.Builder(a).setTitle("Ekspor JSON").setMessage("Berkas berisi URL lengkap termasuk token akses. Simpan secara pribadi. Isi file, bookmark dan salinan privat tidak disertakan.").setPositiveButton("Ekspor",(b,k)->a.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"Laju.json"),92)).setNegativeButton("Batal",null).show();
+   if(i==2)new AlertDialog.Builder(a).setTitle("Ekspor JSON").setMessage("Parameter dan fragmen URL tidak disertakan. Tautan bertoken mungkin perlu diperbarui saat impor. Jalur URL tetap dapat berisi data privat; simpan cadangan secara pribadi.").setPositiveButton("Ekspor",(b,k)->a.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"Laju.json"),92)).setNegativeButton("Batal",null).show();
    if(i==3)a.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),93);
    if(i==4)a.stopService(new Intent(a,Audio.class));
    if(i==5)a.settings();
@@ -51,7 +51,7 @@ class Tools {
   try{
    JSONObject obj=new JSONObject();obj.put("format","Laju18");
    JSONArray links=new JSONArray();
-   for(Job j:jobs)if(!j.url.startsWith("local://"))links.put(j.url);
+   for(Job j:jobs){String safe=BrowserPolicy.persistedUrl(j.url);if(!safe.isEmpty())links.put(safe);}
    obj.put("urls",links);obj.put("connections",a.prefs.getInt("connections",4));obj.put("files",a.prefs.getInt("files",1));
    obj.put("limit",a.prefs.getInt("limit",0));obj.put("wifi",a.prefs.getBoolean("wifi",false));obj.put("auto",a.prefs.getBoolean("auto",true));obj.put("dark",a.dark);
    byte[] data=obj.toString().getBytes("UTF-8");

@@ -134,13 +134,14 @@ class Dashboard {
   a.gap(root,10);a.button(a.box(root,true,0),"Ruang privat  ›",a.pale,()->a.locker.show());
   heading("File Laju");
  }
- ProgressBar conversion;TextView stage24;
+ ProgressBar conversion;TextView stage24,cancelConversion;
  void converter(){
   a.label(root,"File diproses langsung di perangkat.",14,a.grey,false);a.gap(root,15);
   a.button(a.box(root,true,0),"Pilih file",a.accent,()->pick(-1));
   message=a.label(root,"",14,a.body,true);
   conversion=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);conversion.setProgressTintList(android.content.res.ColorStateList.valueOf(a.blue));conversion.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(a.blue));root.addView(conversion,-1,a.dp(16));
-  stage24=a.label(root,"",13,a.grey,false);status();
+  stage24=a.label(root,"",13,a.grey,false);
+  cancelConversion=a.button(a.box(root,true,0),"Batalkan konversi",a.pale,()->new AlertDialog.Builder(a).setTitle("Batalkan semua konversi?").setMessage("File yang sudah selesai tetap tersimpan.").setNegativeButton("Kembali",null).setPositiveButton("Batalkan",(d,i)->{Convert.status="Konversi dibatalkan";a.stopService(new Intent(a,Convert.class));status();}).show());status();
   heading("Alat konversi");
   String[] notes={"MP4, MKV, MOV, WebM","MP3, M4A, WAV, FLAC","JPG, PNG, WebP, PDF","DOCX ke PDF dan lainnya","Video, audio, foto, PDF","Buat atau ekstrak ZIP"};
   for(int i=0;i<6;i++){
@@ -153,7 +154,7 @@ class Dashboard {
   if(message!=null){
    boolean active=Convert.pending>0||Convert.status.startsWith("Menyiapkan");
    int total=Convert.pages,done=Convert.complete;
-   conversion.setVisibility(active?0:8);stage24.setVisibility(active?0:8);
+   conversion.setVisibility(active?0:8);stage24.setVisibility(active?0:8);cancelConversion.setVisibility(active?0:8);
    conversion.setIndeterminate(total<=0);
    if(total>0){conversion.setMax(total);conversion.setProgress(Math.min(done,total));}
    stage24.setText(total<=0?"Sedang diproses…":done>=total?"Semua halaman diproses • Menyimpan…":done+" dari "+total+" halaman selesai • "+(100*done/total)+"%");

@@ -13,7 +13,7 @@ class Streams {
  static Streams read(String link)throws IOException{
   HttpURLConnection h=Fast.open(link);
   try{
-   if(h.getResponseCode()!=200)throw Fast.error(h.getResponseCode());
+   int code=h.getResponseCode();if(code!=200)throw Fast.error(h,code);
    byte[] b=new byte[1048576];int n=0,k;
    try(InputStream in=h.getInputStream()){
     while(n<b.length&&(k=in.read(b,n,b.length-n))>0)n+=k;
@@ -51,8 +51,19 @@ class Streams {
    return Arrays.toString(md.digest());
   }catch(Exception e){throw new IOException(e);}
  }
+ static void retry(Fast.Watch w,IOException e,int attempt)throws IOException{
+  long delay=e instanceof Fast.Limited?((Fast.Limited)e).delay:-1;
+  if(attempt>3||delay>900000)throw e;
+  delay=delay>=0?Math.max(1000,delay):(e instanceof Fast.Limited?15000L:1000L)<<(attempt-1);
+  w.mode(0,attempt);w.waitUntil(System.currentTimeMillis()+delay);
+  try{for(long left=delay;left>0&&w.running();left-=200)Thread.sleep(Math.min(left,200));}
+  catch(InterruptedException ex){Thread.currentThread().interrupt();throw new InterruptedIOException();}
+  finally{w.waitUntil(0);}
+ }
  static void download(String url,File f,Fast.Watch w,int limit)throws IOException{
-  Streams x=read(url);
+  Streams x=null;
+  for(int r=0;w.running();){try{x=read(url);break;}catch(Fast.Stop e){throw e;}catch(IOException e){retry(w,e,++r);}}
+  if(x==null)return;
   if(!x.options.isEmpty())throw new IOException("Pilih kualitas melalui Smart Link → Analisis");
   Fast.Gate gate=new Fast.Gate(limit);
   w.mode(1,0);
@@ -67,9 +78,11 @@ class Streams {
    for(;index<x.parts.size();index++){
     String part=x.parts.get(index);
     if(!w.running())return;
-    HttpURLConnection h=Fast.open(part);
+    long start=total;int tries=0;
+    while(w.running()){
+    HttpURLConnection h=null;
     try{
-     int c=h.getResponseCode();if(c!=200)throw Fast.error(c);
+     h=Fast.open(part);int c=h.getResponseCode();if(c!=200)throw Fast.error(h,c);
      try(InputStream in=h.getInputStream()){
       long n=0;int k;
       while(w.running()&&(k=in.read(b))!=-1){
@@ -87,7 +100,12 @@ class Streams {
       checkpoint.writeUTF(sig);checkpoint.writeInt(index+1);checkpoint.writeLong(total);
      }
      if(!tmp.renameTo(mark(f)))throw new IOException("Gagal menyimpan progres");
-    }finally{h.disconnect();}
+     w.mode(1,0);break;
+    }catch(Fast.Stop e){throw e;}catch(IOException e){
+     out.setLength(start);out.seek(start);total=start;w.progress(total,-1,"");retry(w,e,++tries);
+    }finally{if(h!=null)h.disconnect();}
+    }
+    if(!w.running())return;
    }
    w.progress(total,total,"");
   }

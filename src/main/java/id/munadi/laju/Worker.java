@@ -29,23 +29,27 @@ public class Worker extends android.app.job.JobService {
  static void load(Context c){
   if(loaded)return;
   loaded=true;
+  SharedPreferences data=c.getSharedPreferences("data",0);String raw=data.getString("jobs","[]");
+  boolean damaged=false,redacted=false;
   try{
-   JSONArray all=new JSONArray(c.getSharedPreferences("data",0).getString("jobs","[]"));
-   for(int i=0;i<all.length();i++){
+   JSONArray all=new JSONArray(raw);
+   for(int i=0;i<all.length();i++)try{
     JSONArray a=all.getJSONArray(i);
+    if(!a.getString(2).matches("[A-Za-z0-9_-]{1,128}"))throw new JSONException("Invalid task ID");
     Job j=new Job(c,a.getString(0),a.getString(1),a.getString(2));
     j.original=a.optLong(13,0);j.total=a.optLong(7,-1);j.folder=a.optString(8,"Laju");j.created=a.optLong(6,i);j.result=a.getString(3);j.tag=a.getString(4);
     j.recover=a.optBoolean(11,false);j.ready=a.optBoolean(12,false)&&j.file.isFile()&&j.file.length()==a.optLong(5,-1);j.finished=a.optLong(10,0);j.due=a.optLong(9,0);
-    if(j.due>0&&c.getSystemService(android.app.job.JobScheduler.class).getPendingJob(j.id.hashCode()&Integer.MAX_VALUE)==null)j.due=0;
     if(j.result.isEmpty())j.state=j.due>0?Timed.scheduled(j.due):PAUSE;
-    else{j.state=DONE;j.n=a.getLong(5);}
+    else{j.state=DONE;j.n=a.getLong(5);if(!j.url.startsWith("local://")){String safe=BrowserPolicy.persistedUrl(j.url);redacted|=!safe.equals(j.url)||!j.tag.isEmpty();j.url=safe;j.tag="";}}
     jobs.add(j);
-   }
-  }catch(Exception ignored){}
+   }catch(Exception e){damaged=true;android.util.Log.w("LajuQueue","Invalid entry "+i);}
+  }catch(Exception e){damaged=true;android.util.Log.w("LajuQueue","Invalid queue data");}
+  if(damaged&&!data.contains("jobs_recovery_backup"))data.edit().putString("jobs_recovery_backup",raw).commit();
+  if(redacted&&!damaged)persist(c);
  }
  static void persist(Context c){
   JSONArray a=new JSONArray();
-  for(Job j:jobs)a.put(new JSONArray().put(j.url).put(j.name).put(j.id).put(j.result).put(j.tag).put(j.n).put(j.created).put(j.total).put(j.folder).put(j.due).put(j.finished).put(WAIT.equals(j.state)||RUN.equals(j.state)||SAVE.equals(j.state)).put(j.ready).put(j.original));
+  for(Job j:jobs)a.put(new JSONArray().put(j.url).put(j.name).put(j.id).put(j.result).put(j.tag).put(j.n).put(j.created).put(j.total).put(j.folder).put(j.due).put(j.finished).put(j.recover||WAIT.equals(j.state)||RUN.equals(j.state)||SAVE.equals(j.state)).put(j.ready).put(j.original));
   c.getSharedPreferences("data",0).edit().putString("jobs",a.toString()).apply();
  }
  Handler handler=new Handler(Looper.getMainLooper());
@@ -64,15 +68,16 @@ public class Worker extends android.app.job.JobService {
  void next(){
   if(closed)return;
   int limit=getSharedPreferences("prefs",0).getInt("files",1);
-  for(Job j:jobs)if(WAIT.equals(j.state)&&!active.contains(j)&&QueueRules.slots(limit,active.size())>0){
+  for(Job j:jobs)if(WAIT.equals(j.state)&&j.due==0&&!active.contains(j)&&QueueRules.slots(limit,(int)jobs.stream().filter(x->x.busy).count())>0){
    if(j.busy){handler.postDelayed(()->{if(!closed)next();},500);continue;}
-   active.add(j);j.busy=true;j.state=RUN;j.speed=0;j.retry=0;
+   active.add(j);j.busy=true;j.recover=true;j.state=RUN;j.speed=0;j.retry=0;
    int v=j.version;
    startForeground(1,note(j.name));
    new Thread(()->download(j,v)).start();
   }
-  if(active.isEmpty()){for(Job waiting:jobs)if(WAIT.equals(waiting.state)&&waiting.busy)return;stopForeground(true);stopSelf();}else startForeground(1,note(active.size()+" unduhan aktif"));
+  if(active.isEmpty()){for(Job waiting:jobs)if(WAIT.equals(waiting.state)&&waiting.due==0){handler.postDelayed(this::next,1000);return;}stopForeground(true);stopSelf();}else startForeground(1,note(active.size()+" unduhan aktif"));
  }
+ void notifyProgress(String msg){getSystemService(NotificationManager.class).notify(1,note(msg));}
  void download(Job j,int v){
   try{
    SharedPreferences prefs=getSharedPreferences("prefs",0);
@@ -100,7 +105,7 @@ public class Worker extends android.app.job.JobService {
      if(time==0||!tag.equals(j.tag)){j.tag=tag;handler.post(()->persist(Worker.this));time=now;last=n;}
      if(now-time>=700){j.speed=(n-last)*1000/(now-time);time=now;last=n;
       String msg=j.name+"  "+(t>0?(100*n/t)+"%":(n/1024)+" KB");
-      handler.post(()->{if(!(Worker.this instanceof Timed)&&!closed&&active.contains(j)&&v==j.version)getSystemService(NotificationManager.class).notify(1,note(active.size()>1?active.size()+" unduhan aktif • "+msg:msg));});
+      handler.post(()->{if(!closed&&active.contains(j)&&v==j.version)notifyProgress(active.size()>1?active.size()+" unduhan aktif • "+msg:msg);});
      }
     }
    },prefs.getBoolean("single24",false)?1:Math.min(4,prefs.getInt("connections",4)),prefs.getInt("limit",0));
@@ -136,16 +141,10 @@ public class Worker extends android.app.job.JobService {
  }
  void finish(Job j,int v,Uri uri,String error){
   handler.post(()->{
-   if(uri!=null){j.finished=System.currentTimeMillis();j.result=uri.toString();j.state=DONE;j.ready=false;j.erase();}
+   if(uri!=null){j.recover=false;j.finished=System.currentTimeMillis();j.result=uri.toString();j.state=DONE;j.ready=false;j.tag="";j.url=BrowserPolicy.persistedUrl(j.url);j.erase();}
    else if(j.version==v)j.state="Gagal • "+(error==null?"Coba lagi":error);
    if(!jobs.contains(j))j.erase();
    if(j.version==v||uri!=null)j.due=0;
-   if(this instanceof Timed&&j.version==v&&"OFFLINE".equals(error)&&jobs.contains(j)&&getSharedPreferences("prefs",0).getBoolean("auto",true)){
-    j.due=System.currentTimeMillis()+30000;j.state=Timed.scheduled(j.due);j.busy=false;active.remove(j);persist(this);
-    Timed t=(Timed)this;
-    if(t.params!=null){t.jobFinished(t.params,true);t.params=null;}
-    return;
-   }
    if(j.version==v&&"OFFLINE".equals(error)&&jobs.contains(j)&&getSharedPreferences("prefs",0).getBoolean("auto",true)){
     Timed.plan(this,j,System.currentTimeMillis()+30000);
    }
@@ -153,7 +152,7 @@ public class Worker extends android.app.job.JobService {
   });
  }
  public void onTimeout(int startId,int type){stopSelf();}
- public void onDestroy(){closed=true;for(Job j:active){j.version++;j.state=j.due>0?Timed.scheduled(j.due):PAUSE;}super.onDestroy();}
+ public void onDestroy(){closed=true;for(Job j:active){j.version++;j.state=j.due>0?Timed.scheduled(j.due):PAUSE;j.recover=true;}persist(this);super.onDestroy();}
  public boolean onStartJob(android.app.job.JobParameters p){return false;}
  public boolean onStopJob(android.app.job.JobParameters p){return false;}
  static boolean allowed(Context c){

@@ -123,9 +123,11 @@ class Fast {
   Watch proxy=new Watch(){
    public boolean running(){return w.running();}
    public void mode(int n,int r){w.mode(n,r);}
+   public void waitUntil(long t){w.waitUntil(t);}
    public void progress(long n,long t,String tag){current[0]=tag;w.progress(n,t,tag);}
   };
-  for(int retry=0;w.running();){
+  int retry=0;long highWater=f.length();
+  while(w.running()){
    try{
     if(count>1){
      try{parallel(url,f,current[0],proxy,count,gate);return;}
@@ -135,12 +137,14 @@ class Fast {
     w.mode(1,0);Transfer.fetch(url,f,current[0],proxy,gate);return;
    }catch(Stop e){throw e;}
    catch(Limited e){
+    if(f.length()>highWater){highWater=f.length();retry=0;}
     if(++retry>3||e.delay>900000)throw new Stop(e.delay>900000?"HTTP 429 • Coba setelah "+(1+(e.delay-1)/60000)+" menit":e.getMessage());
     count=1;w.mode(0,retry);
     long delay=e.delay>=0?Math.max(1000,e.delay):(15000L<<(retry-1));
     w.waitUntil(System.currentTimeMillis()+delay);
     try{for(long left=delay;left>0&&w.running();left-=200)Thread.sleep(Math.min(200,left));}finally{w.waitUntil(0);}
    }catch(IOException e){
+    if(f.length()>highWater){highWater=f.length();retry=0;}
     count=1;
     if(++retry>3)throw e;
     w.mode(0,retry);

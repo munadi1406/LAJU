@@ -31,6 +31,8 @@ class Transfer {
     if(r==null || !r.startsWith("bytes "+n+"-") || tag.isEmpty() || !tag.equals(validator))
      throw new Fast.Stop("Data berubah. Hapus dan tambah ulang.");
     total=Long.parseLong(r.substring(r.lastIndexOf('/')+1));
+   }else if(code==416&&n>0&&!tag.isEmpty()&&tag.equals(validator)&&("bytes */"+n).equals(h.getHeaderField("Content-Range"))){
+    o.progress(n,n,validator);return;
    }else if(code==200) n=0;
    else throw Fast.error(h,code);
    if("text/html".equalsIgnoreCase(String.valueOf(h.getContentType()).split(";")[0]))

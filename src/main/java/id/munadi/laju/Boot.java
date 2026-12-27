@@ -7,7 +7,8 @@ public class Boot extends BroadcastReceiver{
   long time=System.currentTimeMillis()+30000;
   int n=0;
   for(Worker.Job job:Worker.jobs)if(job.recover&&job.due==0&&Worker.PAUSE.equals(job.state)&&n<30){
-   Timed.plan(c,job,time);time+=15000;n++;
+   job.due=time;job.state=Timed.scheduled(time);n++;
   }
+  Worker.persist(c);Timed.scheduleQueue(c);
  }
 }
