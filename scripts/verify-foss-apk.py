@@ -1,0 +1,23 @@
+import pathlib, re, sys, zipfile, hashlib
+apk, aar, graph = map(pathlib.Path, sys.argv[1:4])
+deps = graph.read_text()
+assert not re.search(r'com\.google\.android\.gms:', deps), "Proprietary Play Services in resolved dependency graph"
+assert "org.microg.gms:play-services-fido:0.3.16.252432" in deps, "microG FIDO not resolved"
+assert "com.moizhassan.ffmpeg" not in deps, "Old prebuilt FFmpegKit dependency"
+with zipfile.ZipFile(apk) as z, zipfile.ZipFile(aar) as a:
+    libs = [n for n in a.namelist() if n.startswith("jni/arm64-v8a/") and n.endswith(".so")]
+    assert any("libffmpegkit.so" in n for n in libs)
+    for n in libs:
+        if n.endswith("/libc++_shared.so"):
+            continue
+        dest = n.replace("jni/", "lib/", 1)
+        assert z.read(dest) == a.read(n), f"Shipped FFmpeg native library differs: {dest}"
+    flags = next((s.decode() for s in re.findall(rb"[ -~]{30,}", z.read("lib/arm64-v8a/libavutil.so")) if b"--enable-gpl" in s), "")
+    for flag in ["--enable-gpl", "--enable-version3", "--enable-libmp3lame", "--enable-libvorbis", "--enable-libvpx", "--enable-libopenh264"]:
+        assert flag in flags, "Missing FFmpeg config: " + flag
+    assert "--enable-nonfree" not in flags
+    assert all(not p.startswith("lib/armeabi-v7a/") and not p.startswith("lib/x86") for p in z.namelist())
+    print("FFmpeg config:", flags)
+    print("AAR native library correspondence: PASS")
+print("Proprietary Google dependency exclusion and required codecs: PASS")
+print("APK SHA256:", hashlib.sha256(apk.read_bytes()).hexdigest())

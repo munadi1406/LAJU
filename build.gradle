@@ -2,16 +2,26 @@ plugins { id 'com.android.application' version '9.4.0' }
 android {
  namespace 'id.munadi.laju'
  compileSdk { version = release(37) { minorApiLevel = 2 } }
- defaultConfig { applicationId 'id.munadi.laju.axelia.v21.b007'; minSdk 29; targetSdk 35; versionCode 41; versionName '25.0'; ndk { abiFilters 'arm64-v8a', 'armeabi-v7a'; if (!project.hasProperty('phoneOnly')) abiFilters 'x86_64' } }
+ defaultConfig { applicationId 'id.munadi.laju.axelia.v21.b007.foss'; minSdk 29; targetSdk 35; versionCode 42; versionName '25.0-FOSS-beta01'; ndk { abiFilters 'arm64-v8a' } }
  packaging { jniLibs { useLegacyPackaging = true } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 repositories { google(); mavenCentral(); maven { url 'https://maven.mozilla.org/maven2/' } }
 dependencies {
- implementation 'org.mozilla.geckoview:geckoview:162.0.20261218144139'
- implementation 'com.moizhassan.ffmpeg:ffmpeg-kit-16kb:6.1.1'
+ implementation('org.mozilla.geckoview:geckoview:162.0.20261218144139') { exclude group: 'com.google.android.gms' }
+ implementation 'org.microg.gms:play-services-fido:0.3.16.252432'
+ implementation files('foss-libs/ffmpeg-kit.aar')
  implementation 'com.arthenica:smart-exception-java:0.2.1'
 }
+
+// No proprietary Google client artifacts, including transitive dependencies.
+configurations.configureEach { exclude group: 'com.google.android.gms' }
+tasks.register('requireFossNative') {
+ doLast {
+  if (!file('foss-libs/ffmpeg-kit.aar').isFile()) throw new GradleException('Build FFmpegKit from source using scripts/build-foss-native.sh first.')
+ }
+}
+tasks.named('preBuild').configure { dependsOn(tasks.named('requireFossNative')) }
 
 // Bundle the existing attributed AdAway list for the built-in WebExtension.
 def shieldAssets = tasks.register('prepareShieldAssets', Copy) {
