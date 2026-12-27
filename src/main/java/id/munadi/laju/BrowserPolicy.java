@@ -54,6 +54,14 @@ final class BrowserPolicy {
                          boolean newWindow,boolean knownAd){
   return navigation("",url,protection,false,userGesture,direct,newWindow,false,knownAd)==Decision.BLOCK;
  }
+ enum BackAction { RESTORE_PAGE, HISTORY, EXIT_BROWSER, NONE }
+ static boolean canHistoryBack(boolean open,boolean delegate,int index){return open&&(delegate||index>0);}
+ static boolean canHistoryForward(boolean open,boolean delegate,int index,int size){return open&&(delegate||(index>=0&&index<size-1));}
+ static BackAction back(boolean home,boolean savedPage,boolean hasHistory,boolean system){
+  if(home&&savedPage)return BackAction.RESTORE_PAGE;
+  if(!home&&hasHistory)return BackAction.HISTORY;
+  return system?BackAction.EXIT_BROWSER:BackAction.NONE;
+ }
  static String persistedUrl(String raw) {
   if(!https(raw)||raw.length()>2048) return "";
   // Preserve no query/fragment, login state or form data across process death.

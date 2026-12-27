@@ -1,4 +1,4 @@
-# Laju Browser 2.0 — v25.0-beta05
+# Laju Browser 2.0 — v25.0-beta06
 
 Experimental branch, not the stable release. Android app ID is
 `id.munadi.laju.axelia.v21.beta`: install beside 24.3, do not overwrite the
@@ -150,3 +150,20 @@ cosmetic rule set, not complete EasyList/uBlock Origin parity.
   attacks, newly disguised destinations, and some client-side navigation can
   still evade filters. Test actual websites and legitimate cross-domain login
   and links on a phone before stable release.
+
+## Beta 06: Tab manager and Android Back
+
+- Full-screen two-column tab manager with separate normal/private categories,
+  active-tab indication, close one/all (confirmation), new tabs and compact
+  host/title cards. Normal visible-page previews are best-effort, downscaled
+  and in-memory only; private tabs never capture thumbnails. Restored and
+  unavailable pages have explicit placeholders. No new dependencies.
+- Android 13+ Back invokes browser history via OnBackInvokedCallback; older
+  devices retain onBackPressed. Both use live Gecko history, with session-state
+  index fallback. If there is no previous page, system Back returns to the Laju
+  application while preserving the live browser and tab. The browser Back arrow
+  is disabled when there's no history; the Home icon remains explicit. Back
+  first dismisses overlays/confirmation or exits fullscreen.
+- Device verification: test navigation via direct address, ordinary links and
+  Back gesture (including Android 15), tab switch, private categories, close all,
+  and returning from Downloads. Test best-effort previews on actual rendering.

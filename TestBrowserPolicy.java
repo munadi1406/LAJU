@@ -52,6 +52,17 @@ final class TestBrowserPolicy {
   ok(BrowserPolicy.navigation(current,"https://news.example.org/popup",true,true,false,false,true,false,false)==B);
   ok(BrowserPolicy.navigation("",unknown,true,true,false,false,false,false,false)==A);
   ok(BrowserPolicy.navigation(current,"http://other.example.net",false,false,true,true,false,false,false)==B);
+  ok(BrowserPolicy.canHistoryBack(true,false,1));
+  ok(BrowserPolicy.canHistoryBack(true,true,-1));
+  ok(!BrowserPolicy.canHistoryBack(false,true,4));
+  ok(!BrowserPolicy.canHistoryBack(true,false,0));
+  ok(BrowserPolicy.canHistoryForward(true,false,0,2));
+  ok(!BrowserPolicy.canHistoryForward(true,false,1,2));
+  ok(BrowserPolicy.back(false,true,true,true)==BrowserPolicy.BackAction.HISTORY);
+  ok(BrowserPolicy.back(false,true,false,true)==BrowserPolicy.BackAction.EXIT_BROWSER);
+  ok(BrowserPolicy.back(false,true,false,false)==BrowserPolicy.BackAction.NONE);
+  ok(BrowserPolicy.back(true,true,false,true)==BrowserPolicy.BackAction.RESTORE_PAGE);
+  ok(BrowserPolicy.back(true,false,false,true)==BrowserPolicy.BackAction.EXIT_BROWSER);
   System.out.println("BrowserPolicy: "+count+" checks passed");
  }
 }
