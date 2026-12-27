@@ -14,8 +14,11 @@ final class Options{
  }
  void action(String name,Runnable run){LinearLayout r=line(name);a.label(r,"›",24,a.grey,false);r.setOnClickListener(v->run.run());}
  void toggle(String name,String key,boolean def){
-  LinearLayout r=line(name);Switch sw=new Switch(a);sw.setChecked(p.getBoolean(key,def));sw.setContentDescription(name);r.addView(sw);
-  sw.setOnCheckedChangeListener((v,on)->p.edit().putBoolean(key,on).apply());r.setOnClickListener(v->sw.toggle());
+  toggleFor(p,name,key,def);
+ }
+ void toggleFor(SharedPreferences settings,String name,String key,boolean def){
+  LinearLayout r=line(name);Switch sw=new Switch(a);sw.setChecked(settings.getBoolean(key,def));sw.setContentDescription(name);r.addView(sw);
+  sw.setOnCheckedChangeListener((v,on)->settings.edit().putBoolean(key,on).apply());r.setOnClickListener(v->sw.toggle());
  }
  void choose(String name,String key,int def,String...values){
   LinearLayout r=line(name);TextView value=a.label(r,values[p.getInt(key,def)],14,a.blue,true);
@@ -32,8 +35,8 @@ final class Options{
   section("Unduhan");action("Koneksi, Wi-Fi, kecepatan dan folder",a::settings);action("Antrean dan unduhan bersamaan",a::queue);
   toggle("Selalu gunakan satu koneksi","single24",false);
   section("Browser");toggle("Pulihkan sesi otomatis","restore24",true);toggle("Gunakan DuckDuckGo","duck",false);toggle("JavaScript untuk halaman baru","js24",true);
-  section("AdBlock");toggle("Tinjau perpindahan domain baru","redirect24",true);
-  action("Reset pengecualian dan aturan situs",()->new AlertDialog.Builder(a).setMessage("Hapus izin, daftar blokir manual dan aturan per situs?").setPositiveButton("Reset",(x,y)->{a.getSharedPreferences("shield",0).edit().clear().apply();a.getSharedPreferences("browser6",0).edit().remove("allow24").remove("deny").apply();Toast.makeText(a,"Berlaku saat memuat halaman berikutnya",1).show();}).setNegativeButton("Batal",null).show());
+  section("AdBlock");toggleFor(a.getSharedPreferences("gecko25",0),"Tinjau perpindahan domain baru","shield27_strict",true);
+  action("Reset pengecualian dan aturan situs",()->new AlertDialog.Builder(a).setMessage("Hapus izin, daftar blokir manual dan aturan per situs?").setPositiveButton("Reset",(x,y)->{a.getSharedPreferences("gecko25",0).edit().remove("shield26_exceptions").apply();a.getSharedPreferences("shield",0).edit().clear().apply();a.getSharedPreferences("browser6",0).edit().remove("allow24").remove("deny").apply();Toast.makeText(a,"Berlaku saat memuat halaman berikutnya",1).show();}).setNegativeButton("Batal",null).show());
   section("Pemutar video");choose("Kecepatan awal","speed24",3,"0,25×","0,5×","0,75×","1×","1,25×","1,5×","1,75×","2×","2,5×","3×");
   toggle("Lanjutkan posisi tontonan","resume24",true);toggle("Gestur video","gesture24",true);choose("Teks subtitle eksternal","font24",1,"Kecil","Sedang","Besar");
   section("Konversi dan kompresi");choose("Kualitas awal","quality",1,"Hemat","Standar","Tinggi");

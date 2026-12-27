@@ -83,6 +83,7 @@ final class GeckoShield {
   if(port==null)return;
   try{JSONObject o=new JSONObject().put("type","config").put("enabled",enabled()).put("cosmetic",cosmetic()).put("exceptions",new JSONArray(exceptions())).put("revision",revision);port.postMessage(o);}catch(Exception ignored){}
  }
+ void reloadPreferences(){revision++;send();}
  void change(boolean enabled,boolean cosmetic,Set<String> exceptions,Runnable applied){
   store.edit().putBoolean("shield26_enabled",enabled).putBoolean("shield26_cosmetic",cosmetic).putStringSet("shield26_exceptions",new HashSet<>(exceptions)).apply();
   revision++;completion=applied;send();

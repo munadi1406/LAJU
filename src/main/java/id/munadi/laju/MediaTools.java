@@ -11,7 +11,7 @@ import com.arthenica.ffmpegkit.*;
 class MediaTools {
  static class Doc extends PdfDocument implements AutoCloseable {}
  static String[] command(File src,File dst,String format,int q){
-  ArrayList<String> a=new ArrayList<>(Arrays.asList("-hide_banner","-loglevel","error","-nostdin","-y","-protocol_whitelist","file","-format_whitelist","mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,avi,mp3,flac,aac,wav,ogg,amr,mpeg,flv","-threads","2","-i",src.getPath(),"-map_metadata","-1","-sn","-dn"));
+  ArrayList<String> a=new ArrayList<>(Arrays.asList("-hide_banner","-loglevel","error","-nostdin","-y","-protocol_whitelist","file","-format_whitelist","mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,avi,mp3,flac,aac,wav,ogg,amr,mpeg,flv","-codec_whitelist",MediaPolicy.INPUT_CODECS,"-threads","2","-i",src.getPath(),"-map_metadata","-1","-sn","-dn"));
   String bitrate=q<50?"96k":q<85?"160k":"256k";
   if(Arrays.asList("mp3","wav","flac","m4a","aac","ogg").contains(format)){
    Collections.addAll(a,"-map","0:a:0","-vn","-ac","2","-ar","44100","-c:a",format.equals("mp3")?"libmp3lame":format.equals("wav")?"pcm_s16le":format.equals("flac")?"flac":format.equals("ogg")?"libvorbis":"aac");

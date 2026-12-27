@@ -72,7 +72,7 @@ public final class GeckoBrowser extends Activity {
   WebExtension.Port pagePort;
   int requestId;
   java.util.function.Consumer<JSONObject> reply;
-  Tab(boolean p){priv=p;session=new GeckoSession(new GeckoSessionSettings.Builder().usePrivateMode(p).useTrackingProtection(true).build());}
+  Tab(boolean p,boolean js){priv=p;session=new GeckoSession(new GeckoSessionSettings.Builder().usePrivateMode(p).useTrackingProtection(true).allowJavascript(js).build());}
  }
 
  @Override public void onCreate(Bundle saved) {
@@ -179,7 +179,7 @@ public final class GeckoBrowser extends Activity {
  }
  private Tab createTab(boolean priv,boolean open){
   if(tabs.size()>=MAX_TABS){toast("Maksimal "+MAX_TABS+" tab. Tutup satu tab dahulu.");return null;}
-  Tab t=new Tab(priv);install(t);tabs.add(t);bindPage(t);updateProtection(t);if(open)t.session.open(runtime);return t;
+  Tab t=new Tab(priv,prefs.getBoolean("js24",true));install(t);tabs.add(t);bindPage(t);updateProtection(t);if(open)t.session.open(runtime);return t;
  }
  private void addTab(boolean priv,String url,boolean foreground){
   Tab t=createTab(priv,true);if(t==null)return;if(foreground||active==null)select(t);
@@ -749,6 +749,6 @@ public final class GeckoBrowser extends Activity {
  private void goMain(String url){startActivity(new Intent(this,Main.class).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).putExtra("fromBrowser",url));}
  private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
  @Override protected void onPause(){super.onPause();paused=true;finishNavigation(false);if(active!=null)setTabActive(active,false);persist();}
- @Override protected void onResume(){super.onResume();paused=false;sync();}
+ @Override protected void onResume(){super.onResume();paused=false;if(filter!=null){filter.reloadPreferences();for(Tab t:tabs){t.session.getSettings().setAllowJavascript(prefs.getBoolean("js24",true));updateProtection(t);}}sync();}
  @Override protected void onDestroy(){persist();disposed=true;if(tabManager!=null)tabManager.dismiss();if(Build.VERSION.SDK_INT>=33&&systemBack!=null)getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(systemBack);finishNavigation(false);filter.detach();ui.removeCallbacksAndMessages(null);cancelFile();if(page!=null&&page.getSession()!=null)page.releaseSession();for(Tab t:tabs)if(t.session.isOpen())t.session.close();tabs.clear();super.onDestroy();}
 }
