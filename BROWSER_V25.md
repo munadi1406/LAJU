@@ -1,8 +1,9 @@
-# Laju Browser 2.0 — v25.0-beta07
+# Laju Browser 2.0 — v25.0-rc1
 
-Experimental branch, not the stable release. Android app ID is
-`id.munadi.laju.axelia.v21.beta`: install beside 24.3, do not overwrite the
-stable app. No data migration or signing key is included.
+Release candidate, not a public stable release yet. The RC uses the Beta07 Preview
+app ID `id.munadi.laju.axelia.v21.b007` to preserve its existing data when signed
+with the same local key. It installs beside 24.3 and the older beta package.
+No signing keys or passwords are included.
 
 ## Pilot scope
 
@@ -198,3 +199,13 @@ apksigner verify --min-sdk-version 29 --verbose preview.apk
 
 Device testing is still required. For a normal Beta07 update the original
 Beta06 key and full Gradle environment must be recovered.
+
+## Release candidate acceptance
+
+- Version 25.0-rc1, versionCode 40; preserve preview package identity and signing key.
+- Full release build: `gradle -PphoneOnly assembleRelease` (unsigned).
+- Align and sign locally with the previously retained preview key. Never publish or
+  commit signing keys, passwords, or unencrypted CI binaries while the dependency
+  audit is incomplete.
+- Public stable release is gated on full Gradle build, physical-device acceptance,
+  and the corresponding-source audit in THIRD_PARTY_NOTICES.md.

@@ -7,7 +7,7 @@
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
-<application android:allowBackup="false" android:label="Laju Beta by Axelia" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+<application android:allowBackup="false" android:label="Laju by Axelia" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.Light.NoActionBar">
 <activity android:name="id.munadi.laju.PrivateBrowser" android:process=":privateweb" android:exported="false"/>
 <activity android:name="id.munadi.laju.Player" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:resizeableActivity="true" android:supportsPictureInPicture="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"/>
 <activity android:name="id.munadi.laju.GeckoBrowser" android:exported="false" android:enableOnBackInvokedCallback="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" android:resizeableActivity="true"/>

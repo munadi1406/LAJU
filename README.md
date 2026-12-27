@@ -1,8 +1,8 @@
 # Laju by Axelia
 
-Android 10+ • Versi 25.0-beta07 (branch pengembangan) • GPL-3.0-only
+Android 10+ • Versi 25.0-rc1 (kandidat rilis) • GPL-3.0-only
 
-**Eksperimental: Browser GeckoView.** Versi stabil 24.3 tetap di branch main. Lihat [rencana migrasi, build dan uji perangkat](BROWSER_V25.md).
+**Kandidat rilis v25:** GeckoView dan perbaikan Beta07. Versi stabil 24.3 tetap di branch main hingga build penuh, uji perangkat dan audit dependensi selesai. Lihat [rencana migrasi, build dan uji perangkat](BROWSER_V25.md).
 
 Aplikasi Android untuk mengunduh, menjelajah web, mengonversi dan mengelola file.
 
