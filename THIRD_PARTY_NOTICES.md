@@ -1,3 +1,32 @@
+# Current FOSS audit RC3 — source and license evidence
+ 
+This section describes the current QA branch; the older audit notes below are historical.
+The base Laju project remains GPL-3.0-only. Native build uses FFmpeg 7.1.6
+with GPL/version3 options; no nonfree option. The actual corresponding
+source and notices must accompany any public binary release. See
+[audit/foss-rc3/README.md](audit/foss-rc3/README.md) and build evidence.
+ 
+| Native component | License family (review source texts) |
+|---|---|
+| FFmpeg / source-built FFmpegKit | GPLv3 build; underlying LGPL/GPL and per-file notices |
+| libvpx 1.17.0 | BSD-3-Clause plus patent grant |
+| OpenH264 2.7.0 | BSD-2-Clause; review patent terms separately |
+| dav1d 1.5.5 | BSD-2-Clause |
+| LAME 3.100 | LGPL (review source and linked distribution obligations) |
+| libiconv 1.17 | LGPL for library; tools may differ |
+| libogg 1.3.5 / libvorbis 1.3.7 / Opus 1.4 | BSD-family; preserve copyright and patent notices as applicable |
+| cpu-features 0.8.0 | Apache-2.0 (verify exact native compatibility shim separately) |
+ 
+libaom and libwebp are no longer included in FFmpeg's enabled external codecs.
+GeckoView separately ships its own media libraries and must be assessed independently.
+AndroidX, Kotlin and all other resolved runtime dependencies are inventoried by CI.
+POM license fields are evidence, not sufficient on their own; inherited/unknown
+licenses require manual investigation. No public binary clearance is asserted.
+ 
+--- 
+ 
+## Historical audit notes
+ 
 # Dependency license review — Laju v25.0
 
 The original Laju project contributions are licensed under GPL-3.0-only.
@@ -68,3 +97,4 @@ packaged entry list and unsigned APK digest. The exact source revisions, patches
 and complete corresponding-source coverage of the native FFmpegKit build
 remain unverified. Private installation for the project owner is not a
 public distribution clearance; do not publish the APK until this is resolved.
+

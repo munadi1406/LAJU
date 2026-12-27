@@ -1,0 +1,15 @@
+cpu-features	https://github.com/arthenica/cpu_features	936b9ab5515dead115606559502e3864958f7f6e
+dav1d	https://github.com/videolan/dav1d	6c7bee685677fd997a431302be4fea8ea4017606
+ffmpeg	https://github.com/FFmpeg/FFmpeg	bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee
+giflib	https://github.com/arthenica/giflib	52b62de83d5facbbbde042b85bf3f61182e3bebd
+jpeg	https://github.com/arthenica/libjpeg-turbo	6c87537f60941f3c265c339fe60d1e31d2a42ccf
+lame	https://github.com/arthenica/lame	b8f6b9e0fdbfb6fecfc106e8d24af240eac44b22
+libiconv	https://github.com/arthenica/libiconv	4b9c27bec873392533dd3ef309cd62962a644e18
+libogg	https://github.com/arthenica/ogg	e1774cd77f471443541596e09078e78fdc342e4f
+libpng	https://github.com/arthenica/libpng	f135775ad4e5d4408d2e12ffcc71bb36e6b48551
+libvorbis	https://github.com/arthenica/vorbis	0657aee69dec8508a0011f47f3b69d7538e9d262
+libvpx	https://github.com/webmproject/libvpx	6df3ec34557879fff673706f4a1d9fbd0f3a6f0e
+libwebp	https://github.com/arthenica/libwebp	fd7bb21c0cb56e8a82e9bfa376164b842f433f3b
+openh264	https://github.com/cisco/openh264	1bca62311e447fd9c39fc93de2c4b96cd5ce971c
+opus	https://github.com/arthenica/opus	82ac57d9f1aaf575800cf17373348e45b7ce6c0d
+tiff	https://github.com/arthenica/libtiff	e0d707dc1524d8c0e20f03396f234e0f1b07b3f4

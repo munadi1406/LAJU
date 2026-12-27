@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '9.4.0' }
 android {
  namespace 'id.munadi.laju'
  compileSdk { version = release(37) { minorApiLevel = 2 } }
- defaultConfig { applicationId 'id.munadi.laju.axelia.v21.b007.foss'; minSdk 29; targetSdk 35; versionCode 45; versionName '25.0-FOSS-audit-rc2'; ndk { abiFilters 'arm64-v8a' } }
+ defaultConfig { applicationId 'id.munadi.laju.axelia.v21.b007.foss'; minSdk 29; targetSdk 35; versionCode 46; versionName '25.0-FOSS-audit-rc3'; ndk { abiFilters 'arm64-v8a' } }
  packaging { jniLibs { useLegacyPackaging = true } }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
@@ -30,3 +30,22 @@ def shieldAssets = tasks.register('prepareShieldAssets', Copy) {
 }
 android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/shieldAssets').get().asFile)
 tasks.named('preBuild').configure { dependsOn(shieldAssets) }
+
+// Capture actual resolved artifacts and declared POM license metadata for human review.
+// A generated digest is evidence, not an independently trusted verification lock.
+tasks.register('auditRuntimeArtifacts') {
+ doLast {
+  def sha = { File f -> java.security.MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+  def modules = configurations.releaseRuntimeClasspath.incoming.artifacts.artifacts
+   .findAll { it.id.componentIdentifier instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+   .collect { a ->
+    def id = a.id.componentIdentifier
+    def pomDir = new File(gradle.gradleUserHomeDir, "caches/modules-2/files-2.1/${id.group}/${id.module}/${id.version}")
+    def poms = pomDir.exists() ? fileTree(pomDir).matching { include '**/*.pom' }.files.sort { it.path } : []
+    [group:id.group, name:id.module, version:id.version, artifact:a.file.name,
+     sha256:sha(a.file), pomFiles:poms.collect { [name:it.name, sha256:sha(it), content:it.getText('UTF-8')] }]
+   }.sort { a,b -> (a.group+':'+a.name+':'+a.version+':'+a.artifact) <=> (b.group+':'+b.name+':'+b.version+':'+b.artifact) }
+  if (modules.empty) throw new GradleException('Runtime artifact inventory empty')
+  file('runtime-artifacts.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(modules))
+ }
+}

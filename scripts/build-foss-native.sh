@@ -16,9 +16,33 @@ cd "$work/android-7.1-lts"
 # Disable an unused decoder at native compile time as defense in depth.
 test "$(grep -c 'CONFIGURE_POSTFIX+=" --disable-decoder=sanm"' scripts/android/ffmpeg.sh)" = 1
 sed -i 's/--disable-decoder=sanm"/--disable-decoder=sanm --disable-decoder=magicyuv"/' scripts/android/ffmpeg.sh
+# Upgrade the three native codecs to independently identified upstream commits.
+# Preserve FFmpegKit's build integration, but never overwrite the new libvpx
+# toolchain script with the obsolete 1.13 version.
+python3 - <<'PY_UPGRADE'
+from pathlib import Path
+p = Path("scripts/source.sh")
+s = p.read_text()
+updates = {
+    ("https://github.com/arthenica/libvpx", "v1.13.0"): ("https://github.com/webmproject/libvpx", "6df3ec34557879fff673706f4a1d9fbd0f3a6f0e"),
+    ("https://github.com/arthenica/openh264", "v2.3.1"): ("https://github.com/cisco/openh264", "1bca62311e447fd9c39fc93de2c4b96cd5ce971c"),
+    ("https://github.com/arthenica/dav1d", "1.2.1"): ("https://github.com/videolan/dav1d", "6c7bee685677fd997a431302be4fea8ea4017606"),
+}
+for (old_url, old_tag), (url, rev) in updates.items():
+    old = f'SOURCE_REPO_URL="{old_url}"\n    SOURCE_ID="{old_tag}"\n    SOURCE_TYPE="TAG"'
+    new = f'SOURCE_REPO_URL="{url}"\n    SOURCE_ID="{rev}"\n    SOURCE_TYPE="COMMIT"'
+    assert s.count(old) == 1, old_url
+    s = s.replace(old, new)
+p.write_text(s)
+p = Path("scripts/android/libvpx.sh")
+s = p.read_text()
+lines = s.splitlines()
+assert sum(x.startswith('overwrite_file ') for x in lines) == 1
+p.write_text("\n".join('export AS="$CC"' if x.startswith('overwrite_file ') else x for x in lines) + "\n")
+PY_UPGRADE
 # Keep the exact output encoders used by MediaTools; common additional decoders.
 # ARM64 preview, not an ARMv7 or x86 distribution.
-flags=(--enable-gpl --enable-lame --enable-libvorbis --enable-libvpx --enable-openh264 --enable-opus --enable-dav1d --enable-libaom --enable-android-media-codec --enable-android-zlib --disable-arm-v7a --disable-arm-v7a-neon --disable-x86 --disable-x86-64)
+flags=(--enable-gpl --enable-lame --enable-libvorbis --enable-libvpx --enable-openh264 --enable-opus --enable-dav1d --enable-android-media-codec --enable-android-zlib --disable-arm-v7a --disable-arm-v7a-neon --disable-x86 --disable-x86-64)
 printf '%s\n' "${flags[@]}" | tee "$root/foss-build-flags.txt"
 if ! bash ./android.sh "${flags[@]}"; then tail -150 build.log >&2; exit 1; fi
 aar=prebuilt/bundle-android-aar/ffmpeg-kit/ffmpeg-kit.aar
@@ -29,6 +53,7 @@ mkdir -p "$root/foss-libs" "$root/foss-source-record"
 cp "$aar" "$root/foss-libs/ffmpeg-kit.aar"
 sha256sum "$root/foss-libs/ffmpeg-kit.aar" > "$root/foss-source-record/aar.sha256"
 cp build.log scripts/source.sh "$root/foss-source-record/"
+if test -f prebuilt/.security-patches; then cp prebuilt/.security-patches "$root/foss-source-record/security-patches.tsv"; fi
 # Capture exact source commits and changes; source snapshots retain build scripts and licenses.
 git -C "$work" archive --format=tar.gz --output="$root/foss-source-record/ffmpegkit-source.tar.gz" "$pin"
 git -C "$work" diff --binary HEAD > "$root/foss-source-record/ffmpegkit-build.patch"
@@ -41,15 +66,15 @@ for d in src/*; do
   git -C "$d" diff --binary HEAD > "$root/foss-source-record/$name-build.patch"
 done
 test -s "$root/foss-source-record/source-revisions.tsv"
-python3 - "$root/audit/foss-rc2/approved-native-source-revisions.tsv" "$root/foss-source-record/source-revisions.tsv" <<'PY_CHECK'
+python3 - "$root/audit/foss-rc3/approved-native-source-revisions.tsv" "$root/foss-source-record/source-revisions.tsv" <<'PY_CHECK'
 import pathlib,sys
 def load(path):
     return {parts[0]:tuple(parts[1:]) for parts in (line.split("\t") for line in pathlib.Path(path).read_text().splitlines())}
 approved, actual = map(load,sys.argv[1:])
 assert all(approved.get(name) == info for name,info in actual.items()), "Native source revision drift"
-required = {"cpu-features","dav1d","ffmpeg","lame","libaom","libiconv","libogg","libvorbis","libvpx","openh264","opus"}
+required = {"cpu-features","dav1d","ffmpeg","lame","libiconv","libogg","libvorbis","libvpx","openh264","opus"}
 assert required <= actual.keys(), "Missing required native source records"
-assert "libwebp" not in actual, "Unexpected optional WebP native dependency"
+assert not {"libwebp","libaom"} & actual.keys(), "Unexpected removed native dependency"
 print("Native source revisions match approved baseline")
 PY_CHECK
 cp "$root/foss-build-flags.txt" "$root/foss-source-record/"
