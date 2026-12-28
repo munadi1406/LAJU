@@ -179,7 +179,7 @@ public final class GeckoBrowser extends Activity {
   page=new GeckoView(this);stage.addView(page,new FrameLayout.LayoutParams(-1,-1));page.setFocusableInTouchMode(true);
   home=new ScrollView(this);home.setBackgroundColor(bg);home.setVisibility(View.GONE);stage.addView(home,new FrameLayout.LayoutParams(-1,-1));
   errorView=new ScrollView(this);errorView.setBackgroundColor(bg);errorView.setVisibility(View.GONE);stage.addView(errorView,new FrameLayout.LayoutParams(-1,-1));
-  suggestionBox=column();suggestionBox.setBackground(bg);suggestionBox.setElevation(dp(6));suggestionBox.setVisibility(View.GONE);stage.addView(suggestionBox,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+  suggestionBox=column();suggestionBox.setBackgroundColor(bg);suggestionBox.setElevation(dp(6));suggestionBox.setVisibility(View.GONE);stage.addView(suggestionBox,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
   LinearLayout errors=column();errors.setPadding(dp(24),dp(36),dp(24),dp(24));errorView.addView(errors);
   TextView errorTitle=label("Halaman tidak dapat dimuat",24,fg);errorTitle.setTypeface(null,Typeface.BOLD);errors.addView(errorTitle);
   errorText=label("",15,muted);errorText.setPadding(0,dp(16),0,dp(16));errors.addView(errorText);
