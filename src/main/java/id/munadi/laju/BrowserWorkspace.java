@@ -1,0 +1,29 @@
+package id.munadi.laju;
+import java.util.Locale;
+
+/** Pure browser presentation rules. Never store private or token-bearing URLs. */
+final class BrowserWorkspace {
+ static String address(boolean home,String url){return home||!BrowserPolicy.https(url)?"":url;}
+ static String title(boolean home,String title,String url){
+  if(home)return "Tab baru";
+  String host=BrowserPolicy.host(url);
+  String value=clean(title,140);
+  return value.isEmpty()||value.equals("Tab baru")?(host.isEmpty()?"Halaman":host):value;
+ }
+ static String clean(String s,int max){
+  if(s==null)return "";
+  s=s.replaceAll("[\\p{Cntrl}\\p{Cf}]"," ").trim();
+  return s.length()>max?s.substring(0,max):s;
+ }
+ static boolean matches(String query,String... values){
+  String q=clean(query,256).toLowerCase(Locale.ROOT);
+  if(q.isEmpty())return true;
+  for(String v:values)if(v!=null&&v.toLowerCase(Locale.ROOT).contains(q))return true;
+  return false;
+ }
+ static String stored(boolean privateMode,String url){return privateMode?"":BrowserPolicy.persistedUrl(url);}
+ static boolean capture(boolean privateMode,boolean home,boolean loading,boolean active,boolean visible){
+  return !privateMode&&!home&&!loading&&active&&visible;
+ }
+ static String monogram(String url){String h=BrowserPolicy.host(url);if(h.startsWith("www."))h=h.substring(4);return h.isEmpty()?"•":h.substring(0,1).toUpperCase(Locale.ROOT);}
+}

@@ -61,7 +61,7 @@ for (group,name,version),items in sorted(groups.items()):
          'declared_licenses':declarations,'poms':list(poms.values()),
          'license_review':'POM declaration only' if declarations else 'UNKNOWN/inherited; manual resolution required'})
 bom={'bomFormat':'CycloneDX','specVersion':'1.5','version':1,
-     'metadata':{'timestamp':datetime.now(timezone.utc).isoformat(),'component':{'type':'application','name':'Laju FOSS','version':'25.0-FOSS-audit-rc5'}},
+     'metadata':{'timestamp':datetime.now(timezone.utc).isoformat(),'component':{'type':'application','name':'Laju FOSS','version':'26.0-FOSS-browser-beta1'}},
      'components':components}
 (dest/'sbom.cdx.json').write_text(json.dumps(bom,indent=2))
 (dest/'license-evidence.json').write_text(json.dumps(evidence,indent=2))
@@ -84,3 +84,4 @@ report={'status':'manual_review_required','note':'No known matches does not guar
 (dest/'maven-notice-manifest.json').write_bytes((root/'foss-notices/open-source/maven/manifest.json').read_bytes())
 (dest/'native-notice-manifest.json').write_bytes((root/'foss-notices/open-source/native/manifest.json').read_bytes())
 print('Audit evidence:',len(components),'components;',sum(x['status']=='findings' for x in results),'with findings;',sum(x['status']=='query_failed' for x in results),'query failures')
+

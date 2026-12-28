@@ -1,7 +1,7 @@
 name: Laju FOSS source-build preview
 on:
   push:
-    branches: [qa/v25-foss-audit-preview]
+    branches: [qa/v25-foss-audit-preview, qa/v26-browser-preview]
   workflow_dispatch:
 permissions:
   contents: read
@@ -57,7 +57,7 @@ jobs:
           sha256sum build/outputs/apk/release/Laju-release-unsigned.apk > unsigned-apk.sha256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Laju-v25-FOSS-dependency-audit-rc5
+          name: Laju-v26-FOSS-dependency-audit-beta1
           path: foss-dependency-audit/
           retention-days: 30
           if-no-files-found: error
@@ -70,17 +70,17 @@ jobs:
           export QA_KEY_PASSWORD="$(openssl rand -hex 32)"
           keytool -genkeypair -keyalg RSA -keysize 3072 -validity 365 -storetype PKCS12 -keystore "$TEMP_KEY/preview.p12" -storepass:env QA_KEY_PASSWORD -keypass:env QA_KEY_PASSWORD -alias qa -dname "CN=Laju FOSS QA Preview"
           "$BT/zipalign" -f -P 16 4 build/outputs/apk/release/Laju-release-unsigned.apk "$TEMP_KEY/aligned.apk"
-          "$BT/apksigner" sign --ks "$TEMP_KEY/preview.p12" --ks-pass env:QA_KEY_PASSWORD --v4-signing-enabled false --out Laju-25.0-FOSS-audit-rc5-ARM64.apk "$TEMP_KEY/aligned.apk"
-          "$BT/apksigner" verify --min-sdk-version 29 --print-certs Laju-25.0-FOSS-audit-rc5-ARM64.apk | tee signed-apk-verification.txt
-          "$BT/zipalign" -c -P 16 4 Laju-25.0-FOSS-audit-rc5-ARM64.apk
-          "$BT/aapt" dump badging Laju-25.0-FOSS-audit-rc5-ARM64.apk > signed-apk-badging.txt
-          sha256sum Laju-25.0-FOSS-audit-rc5-ARM64.apk > signed-apk.sha256
-          openssl cms -encrypt -binary -aes-256-cbc -in Laju-25.0-FOSS-audit-rc5-ARM64.apk -outform DER -out Laju-v25-FOSS-audit-rc5-ARM64.apk.cms .github/ci-artifact-recipient.pem
+          "$BT/apksigner" sign --ks "$TEMP_KEY/preview.p12" --ks-pass env:QA_KEY_PASSWORD --v4-signing-enabled false --out Laju-26.0-FOSS-browser-beta1-ARM64.apk "$TEMP_KEY/aligned.apk"
+          "$BT/apksigner" verify --min-sdk-version 29 --print-certs Laju-26.0-FOSS-browser-beta1-ARM64.apk | tee signed-apk-verification.txt
+          "$BT/zipalign" -c -P 16 4 Laju-26.0-FOSS-browser-beta1-ARM64.apk
+          "$BT/aapt" dump badging Laju-26.0-FOSS-browser-beta1-ARM64.apk > signed-apk-badging.txt
+          sha256sum Laju-26.0-FOSS-browser-beta1-ARM64.apk > signed-apk.sha256
+          openssl cms -encrypt -binary -aes-256-cbc -in Laju-26.0-FOSS-browser-beta1-ARM64.apk -outform DER -out Laju-v26-FOSS-browser-beta1-ARM64.apk.cms .github/ci-artifact-recipient.pem
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Laju-v25-FOSS-audit-rc5-private
+          name: Laju-v26-FOSS-browser-beta1-private
           path: |
-            Laju-v25-FOSS-audit-rc5-ARM64.apk.cms
+            Laju-v26-FOSS-browser-beta1-ARM64.apk.cms
             signed-apk.sha256
             signed-apk-verification.txt
             signed-apk-badging.txt
@@ -92,7 +92,8 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Laju-v25-FOSS-native-source-audit
+          name: Laju-v26-FOSS-native-source-audit
           path: foss-source-record/
           retention-days: 5
           if-no-files-found: error
+
