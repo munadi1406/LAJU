@@ -28,6 +28,26 @@ public final class GeckoBrowser extends Activity {
  private LinearLayout tabManagerBody;
  private boolean tabManagerPrivate;
  private String tabQuery="";
+ private final android.util.LruCache<String,Bitmap> icons=new android.util.LruCache<>(48);
+ private float downX,downY;
+ private void swipeTabs(int step){
+  if(active==null)return;
+  int index=tabs.indexOf(active);
+  for(int i=index+step;i>=0&&i<tabs.size();i+=step)if(tabs.get(i).priv==active.priv){select(tabs.get(i));return;}
+  toast("Tidak ada tab lagi di arah ini");
+ }
+ private boolean tabTouch(View view,MotionEvent e){
+  switch(e.getActionMasked()){
+   case MotionEvent.ACTION_DOWN:downX=e.getRawX();downY=e.getRawY();view.setPressed(true);return true;
+   case MotionEvent.ACTION_CANCEL:view.setPressed(false);return true;
+   case MotionEvent.ACTION_UP:
+    view.setPressed(false);float dx=e.getRawX()-downX,dy=e.getRawY()-downY;
+    int step=BrowserWorkspace.swipe(dx,dy,dp(42));
+    if(step!=0)swipeTabs(step);else if(Math.hypot(dx,dy)<dp(16))view.performClick();
+    return true;
+   default:return true;
+  }
+ }
  private LinearLayout suggestionBox,findBar;
  private Tab findTab;
  private int findSequence;
@@ -118,7 +138,7 @@ public final class GeckoBrowser extends Activity {
   TextView v=new TextView(this){
    @Override protected void onDraw(android.graphics.Canvas canvas){
     String glyph=getText().toString();int icon=-1;
-    switch(glyph){case "‹":case "←":icon=18;break;case "→":icon=19;break;case "↻":icon=20;break;case "⌂":icon=0;break;case "◈":case "◇":icon=21;break;case "⋮":icon=17;break;case "×":icon=22;break;case "⌕":icon=16;break;case "+":icon=14;break;}
+    switch(glyph){case "‹":case "←":icon=18;break;case "→":icon=19;break;case "↻":icon=20;break;case "⌂":icon=0;break;case "◈":icon=21;break;case "◇":icon=30;break;case "⋮":icon=17;break;case "×":icon=22;break;case "⌕":icon=16;break;case "+":icon=14;break;}
     if(icon<0){
      if(getContentDescription()!=null&&getContentDescription().toString().startsWith("Kelola ")){
       android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);paint.setColor(getCurrentTextColor());paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(dp(2));
@@ -144,6 +164,22 @@ public final class GeckoBrowser extends Activity {
   EditText e=new EditText(this);e.setSingleLine(true);e.setTextSize(15);e.setTextColor(fg);e.setHintTextColor(muted);e.setHint(hint);e.setPadding(dp(15),0,dp(15),0);e.setBackground(shape(soft,14));return e;
  }
  private TextView smallAction(String name,Runnable work){TextView v=action(name,name,work);v.setTextSize(14);v.setTextColor(accent);return v;}
+ private void receiveIcon(Tab t,WebExtension.Port port,JSONObject o){
+  if(t.priv||t!=active||t.home||paused||disposed||port!=t.pagePort||!BrowserPolicy.origin(t.url).equals(BrowserPolicy.origin(port.sender.url)))return;
+  String data=o.optString("png");if(data.isEmpty()||data.length()>20000)return;
+  try{
+   byte[] bytes=android.util.Base64.decode(data,android.util.Base64.DEFAULT);
+   android.graphics.BitmapFactory.Options opt=new android.graphics.BitmapFactory.Options();opt.inJustDecodeBounds=true;
+   android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length,opt);
+   if(opt.outWidth!=48||opt.outHeight!=48||!"image/png".equals(opt.outMimeType))return;
+   Bitmap bitmap=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+   if(bitmap!=null)icons.put(BrowserPolicy.origin(t.url),bitmap);
+  }catch(IllegalArgumentException ignored){}
+ }
+ private View siteIcon(String url,int size){
+  Bitmap b=icons.get(BrowserPolicy.origin(url));if(b==null)return siteMark(url);
+  ImageView image=new ImageView(this);image.setImageBitmap(b);image.setScaleType(ImageView.ScaleType.FIT_CENTER);image.setBackground(shape(soft,14));int pad=dp(size/5);image.setPadding(pad,pad,pad,pad);return image;
+ }
  private TextView siteMark(String url){
   TextView mark=label(BrowserWorkspace.monogram(url),20,accent);mark.setGravity(Gravity.CENTER);mark.setTypeface(null,Typeface.BOLD);mark.setBackground(shape(soft,14));return mark;
  }
@@ -193,7 +229,7 @@ public final class GeckoBrowser extends Activity {
   toolbarDivider=new View(this);toolbarDivider.setBackgroundColor(soft);root.addView(toolbarDivider,-1,dp(1));bottom=row();root.addView(bottom,-1,dp(58));
   back=action("←","Kembali",this::backStep);forward=action("→","Maju",()->{if(active!=null&&canForward(active)){active.home=false;active.historyUntil=SystemClock.elapsedRealtime()+2000;if(active.forward)active.session.goForward(true);else active.session.gotoHistoryIndex(active.historyIndex+1);sync();}});
   grow(bottom,back);grow(bottom,forward);grow(bottom,action("⌂","Beranda browser",this::showHome));
-  count=action("1","Kelola tab",this::tabDialog);grow(bottom,count);grow(bottom,action("⋮","Menu browser",this::menu));
+  count=action("1","Kelola tab",this::tabDialog);count.setOnTouchListener(this::tabTouch);count.setTooltipText("Geser untuk pindah tab");grow(bottom,count);grow(bottom,action("⋮","Menu browser",this::menu));
  }
  private void hideKeyboard(){if(address!=null){getSystemService(InputMethodManager.class).hideSoftInputFromWindow(address.getWindowToken(),0);address.clearFocus();root.requestFocus();}}
  private void submit(){
@@ -484,8 +520,8 @@ public final class GeckoBrowser extends Activity {
   if(failed)errorText.setText(BrowserPolicy.host(active.url)+"\n\n"+active.error+(active.errorCode!=0?"\n\nKode Gecko: 0x"+Integer.toHexString(active.errorCode)+" / kategori 0x"+Integer.toHexString(active.errorCategory):"")+(active.diagnostic.isEmpty()?"":"\n\n"+active.diagnostic));
   boolean backPossible=active.home?BrowserPolicy.https(active.url):canBack(active);back.setEnabled(backPossible);back.setAlpha(backPossible?1f:.35f);boolean nextPossible=!active.home&&canForward(active);forward.setEnabled(nextPossible);forward.setAlpha(nextPossible?1f:.35f);
   int modeCount=0;for(Tab t:tabs)if(t.priv==active.priv)modeCount++;count.setText(String.valueOf(modeCount));count.setContentDescription("Kelola "+modeCount+" tab "+(active.priv?"privat":"biasa"));
-  shield.setText(active.protection?"◈":"◇");shield.setTextColor(active.protection?accent:muted);
-  shield.setContentDescription("Perlindungan "+(active.protection?"aktif":"nonaktif"));
+  boolean protecting=active.home?filter.enabled():active.protection;shield.setText(protecting?"◈":"◇");shield.setTextColor(protecting?accent:muted);
+  shield.setContentDescription("Filter iklan "+(protecting?"aktif":"nonaktif"));
   reload.setText(active.home?"⌕":active.loading?"×":"↻");reload.setContentDescription(active.home?"Cari":active.loading?"Hentikan pemuatan":"Muat ulang");
   setTabActive(active,!paused&&!active.home);
  }
@@ -511,7 +547,7 @@ public final class GeckoBrowser extends Activity {
   }));dialog.show();
  }
  private View savedRow(String name,String url,String detail,Runnable open,Runnable more){
-  LinearLayout line=row();line.setPadding(dp(6),dp(5),dp(3),dp(5));line.setMinimumHeight(dp(65));line.addView(siteMark(url),dp(42),dp(42));
+  LinearLayout line=row();line.setPadding(dp(6),dp(5),dp(3),dp(5));line.setMinimumHeight(dp(65));line.addView(siteIcon(url,42),dp(42),dp(42));
   LinearLayout text=column();text.setPadding(dp(12),0,dp(6),0);line.addView(text,new LinearLayout.LayoutParams(0,-2,1));
   TextView h=label(BrowserWorkspace.clean(name,140),15,fg);h.setMaxLines(2);h.setEllipsize(android.text.TextUtils.TruncateAt.END);text.addView(h,-1,-2);
   TextView d=label(detail,12,muted);d.setMaxLines(1);d.setEllipsize(android.text.TextUtils.TruncateAt.END);text.addView(d,-1,-2);
@@ -520,22 +556,27 @@ public final class GeckoBrowser extends Activity {
   return line;
  }
  private void drawHome(){
-  home.removeAllViews();LinearLayout list=column();list.setPadding(dp(22),dp(25),dp(22),dp(22));home.addView(list);
+  home.removeAllViews();LinearLayout list=column();list.setPadding(dp(18),dp(16),dp(18),dp(22));home.addView(list);
   LinearLayout brand=row();brand.setGravity(Gravity.CENTER);list.addView(brand,-1,dp(76));
-  if(!active.priv){ImageView logo=new ImageView(this);int id=getResources().getIdentifier("logo","drawable",getPackageName());if(id!=0)logo.setImageResource(id);logo.setContentDescription("Axelia");logo.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.addView(logo,dp(48),dp(48));}
+  if(!active.priv){ImageView logo=new ImageView(this);int id=getApplicationInfo().icon;if(id!=0)logo.setImageResource(id);logo.setContentDescription("Axelia");logo.setScaleType(ImageView.ScaleType.FIT_CENTER);brand.addView(logo,dp(48),dp(48));}
   TextView mark=label(active.priv?"Penjelajahan privat":"Laju",30,fg);mark.setTypeface(null,Typeface.BOLD);mark.setPadding(dp(10),0,0,0);brand.addView(mark,-2,-2);
   TextView sub=label(active.priv?"Riwayat tab privat tidak disimpan. Unduhan tetap tersimpan.":"by Axelia",14,muted);sub.setGravity(Gravity.CENTER);list.addView(sub,-1,-2);
-  LinearLayout search=row();search.setPadding(dp(15),0,dp(15),0);search.setBackground(shape(soft,16));LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(54));sp.topMargin=dp(25);sp.bottomMargin=dp(18);list.addView(search,sp);
-  search.addView(new Symbol(this,16,muted),dp(24),dp(24));TextView hint=label("Cari atau ketik alamat",15,muted);hint.setPadding(dp(12),0,0,0);search.addView(hint,new LinearLayout.LayoutParams(0,-2,1));search.setOnClickListener(v->{address.requestFocus();getSystemService(InputMethodManager.class).showSoftInput(address,InputMethodManager.SHOW_IMPLICIT);});
   if(active.priv)return;
-  JSONArray all=shortcuts();int number=Math.min(8,all.length());int total=number<8?number+1:number;
+  LinearLayout pinHeader=row();TextView pins=label("Pintasan",18,fg);pins.setTypeface(null,Typeface.BOLD);pinHeader.addView(pins,new LinearLayout.LayoutParams(0,-2,1));
+  if(shortcuts().length()<8)pinHeader.addView(smallAction("Tambah",()->editShortcut(-1)),dp(76),dp(48));
+  list.addView(pinHeader,-1,dp(68));
+  JSONArray all=shortcuts();int number=Math.min(8,all.length());int total=number;
   for(int i=0;i<total;i+=4){LinearLayout line=row();list.addView(line,-1,dp(88));for(int j=i;j<i+4;j++){
     LinearLayout slot=column();slot.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);line.addView(slot,new LinearLayout.LayoutParams(0,-1,1));if(j>=total)continue;
-    final int index=j;JSONObject item=all.optJSONObject(j);String u=item==null?"":item.optString("url");String name=item==null?"Tambah":item.optString("title",BrowserPolicy.host(u));
-    TextView icon=item==null?label("+",26,accent):siteMark(u);icon.setGravity(Gravity.CENTER);icon.setBackground(shape(soft,15));slot.addView(icon,dp(46),dp(46));
+    final int index=j;JSONObject item=all.optJSONObject(j);if(item==null)continue;String u=item.optString("url");String name=item.optString("title",BrowserPolicy.host(u));
+    View icon=siteIcon(u,46);slot.addView(icon,dp(46),dp(46));
     TextView text=label(name,12,fg);text.setGravity(Gravity.CENTER);text.setMaxLines(1);text.setEllipsize(android.text.TextUtils.TruncateAt.END);text.setPadding(dp(2),dp(6),dp(2),0);slot.addView(text,-1,-2);
-    Runnable open=()->{if(item==null)editShortcut(-1);else navigate(active,u);};slot.setOnClickListener(v->open.run());slot.setOnLongClickListener(v->{editShortcut(item==null?-1:index);return true;});
+    Runnable open=()->navigate(active,u);slot.setOnClickListener(v->open.run());slot.setOnLongClickListener(v->{editShortcut(index);return true;});
   }}
+  LinearLayout quick=row();list.addView(quick,-1,dp(54));
+  quick.addView(smallAction("Bookmark",()->listSaved("marks","Bookmark")),new LinearLayout.LayoutParams(0,-1,1));
+  quick.addView(smallAction("Tab privat",()->addTab(true,"",true)),new LinearLayout.LayoutParams(0,-1,1));
+  quick.addView(smallAction("Pengaturan",this::browserSettings),new LinearLayout.LayoutParams(0,-1,1));
   LinearLayout head=row();head.setPadding(0,dp(10),0,0);list.addView(head,-1,dp(52));TextView title=label("Baru dikunjungi",19,fg);title.setTypeface(null,Typeface.BOLD);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));head.addView(smallAction("Riwayat",()->listSaved("history","Riwayat")),-2,dp(48));
   JSONArray recent=readArray("history");int added=0;for(int i=0;i<recent.length()&&added<6;i++){JSONObject item=recent.optJSONObject(i);if(item==null)continue;String u=item.optString("url");if(!BrowserPolicy.https(u))continue;list.addView(savedRow(item.optString("title",BrowserPolicy.host(u)),u,BrowserPolicy.host(u),()->navigate(active,u),()->savedActions("history",item,this::redrawHome)),-1,-2);added++;}
   if(added==0){TextView empty=label("Situs yang Anda kunjungi akan muncul di sini.",14,muted);empty.setPadding(0,dp(15),0,dp(15));list.addView(empty);}
@@ -585,14 +626,21 @@ public final class GeckoBrowser extends Activity {
   android.view.Window w=tabManager.getWindow();if(w!=null){if(tabManagerPrivate)w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);else w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);}
   LinearLayout header=row();header.setPadding(dp(16),dp(4),dp(8),dp(4));tabManagerBody.addView(header,-1,dp(60));
   TextView title=label("Tab",26,fg);title.setTypeface(null,Typeface.BOLD);header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-  header.addView(action("⌕","Cari tab",()->{EditText search=input("Judul atau alamat");search.setText(tabQuery);new AlertDialog.Builder(this).setTitle("Cari tab").setView(search).setNegativeButton("Reset",(d,i)->{tabQuery="";renderTabManager();}).setPositiveButton("Cari",(d,i)->{tabQuery=search.getText().toString();renderTabManager();}).show();}),dp(48),dp(48));
+
   TextView done=action("Selesai","Tutup pengelola tab",()->tabManager.dismiss());done.setTextSize(15);done.setTextColor(accent);header.addView(done,-2,dp(48));
   int normal=0,priv=0;for(Tab t:tabs){if(t.priv)priv++;else normal++;}
   LinearLayout modes=row();modes.setBackground(shape(soft,14));modes.setPadding(dp(4),dp(4),dp(4),dp(4));
   LinearLayout.LayoutParams modeParams=new LinearLayout.LayoutParams(-1,dp(50));modeParams.setMargins(dp(16),dp(0),dp(16),dp(12));tabManagerBody.addView(modes,modeParams);
   for(int i=0;i<2;i++){final boolean mode=i==1;TextView chip=label((mode?"Privat":"Biasa")+" ("+(mode?priv:normal)+")",15,mode==tabManagerPrivate?accent:muted);chip.setGravity(Gravity.CENTER);chip.setTypeface(null,mode==tabManagerPrivate?Typeface.BOLD:Typeface.NORMAL);if(mode==tabManagerPrivate)chip.setBackground(shape(bg,11));chip.setOnClickListener(v->{tabManagerPrivate=mode;tabQuery="";renderTabManager();});grow(modes,chip);}
+  EditText search=input("Cari judul atau alamat tab");search.setText(tabQuery);search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE|android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+  LinearLayout.LayoutParams searchParams=new LinearLayout.LayoutParams(-1,dp(48));searchParams.setMargins(dp(16),0,dp(16),dp(12));tabManagerBody.addView(search,searchParams);
   ScrollView sc=new ScrollView(this);sc.setFillViewport(true);tabManagerBody.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout cards=column();cards.setPadding(dp(16),dp(2),dp(16),dp(16));sc.addView(cards);
+  LinearLayout footer=row();footer.setPadding(dp(16),dp(8),dp(16),dp(12));tabManagerBody.addView(footer,-1,dp(68));
+  Runnable refresh=()->{cards.removeAllViews();footer.removeAllViews();previewViews.clear();sc.scrollTo(0,0);drawTabResults(cards,footer);};
+  watch(search,q->{tabQuery=q;refresh.run();});refresh.run();
+ }
+ private void drawTabResults(LinearLayout cards,LinearLayout footer){
   ArrayList<Tab> visible=new ArrayList<>();for(Tab t:tabs)if(t.priv==tabManagerPrivate&&BrowserWorkspace.matches(tabQuery,shownTitle(t),shownUrl(t)))visible.add(t);
   if(visible.isEmpty()){TextView empty=label(!tabQuery.isEmpty()?"Tidak ada tab yang cocok":tabManagerPrivate?"Belum ada tab privat":"Belum ada tab biasa",16,muted);empty.setGravity(Gravity.CENTER);cards.addView(empty,-1,dp(108));}
   for(int i=0;i<visible.size();i+=2){
@@ -600,17 +648,17 @@ public final class GeckoBrowser extends Activity {
    for(int j=i;j<Math.min(i+2,visible.size());j++){Tab t=visible.get(j);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-2,1);if(j==i)cp.rightMargin=dp(6);else cp.leftMargin=dp(6);line.addView(tabCard(t),cp);}
    if(i+1==visible.size()){View spacer=new View(this);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,1,1);p.leftMargin=dp(6);line.addView(spacer,p);}
   }
-  LinearLayout footer=row();footer.setPadding(dp(16),dp(8),dp(16),dp(12));tabManagerBody.addView(footer,-1,dp(68));
   TextView add=action(tabManagerPrivate?"+  Tab privat":"+  Tab baru","Buat tab baru",()->{boolean mode=tabManagerPrivate;if(tabs.size()>=MAX_TABS){toast("Maksimal "+MAX_TABS+" tab");return;}tabManager.dismiss();addTab(mode,"",true);});add.setTextSize(16);add.setTextColor(Color.WHITE);add.setBackground(shape(0xff1049df,14));grow(footer,add);
   TextView all=action("Tutup semua","Tutup semua tab dalam mode ini",()->{
    if(visible.isEmpty())return;new AlertDialog.Builder(this).setTitle(tabQuery.isEmpty()?"Tutup semua tab?":"Tutup hasil pencarian?").setMessage("Hanya tab "+(tabManagerPrivate?"privat":"biasa")+" yang akan ditutup.").setNegativeButton("Batal",null).setPositiveButton("Tutup",(z,k)->{for(Tab t:visible)if(tabs.contains(t))closeTab(t);renderTabManager();}).show();
-  });if(!tabQuery.isEmpty())all.setText("Tutup hasil");all.setTextSize(13);all.setTextColor(muted);all.setEnabled(!visible.isEmpty());footer.addView(all,dp(104),-1);
+  });if(!tabQuery.isEmpty()){all.setText("Tutup hasil");all.setContentDescription("Tutup tab hasil pencarian");}all.setTextSize(13);all.setTextColor(muted);all.setEnabled(!visible.isEmpty());footer.addView(all,dp(104),-1);
  }
  private View tabCard(Tab t){
   LinearLayout card=column();card.setPadding(dp(2),dp(2),dp(2),dp(2));card.setBackground(bordered(bg,t==active?accent:soft,16,t==active?2:1));
   Runnable open=()->{if(tabManager!=null)tabManager.dismiss();select(t);};
   LinearLayout bar=row();bar.setPadding(dp(8),0,0,0);card.addView(bar,-1,dp(48));
-  TextView state=label(t==active?"Aktif":t.pendingRestore?"Belum dimuat":t.priv?"Privat":"",12,t==active?accent:muted);bar.addView(state,new LinearLayout.LayoutParams(0,-2,1));state.setOnClickListener(v->open.run());
+  if(!t.priv&&!t.home){View mark=siteIcon(t.url,26);if(mark instanceof TextView)((TextView)mark).setTextSize(13);bar.addView(mark,dp(26),dp(26));}
+  TextView state=label(t==active?"Aktif":t.pendingRestore?"Belum dimuat":t.priv?"Privat":"",12,t==active?accent:muted);state.setPadding(dp(6),0,0,0);bar.addView(state,new LinearLayout.LayoutParams(0,-2,1));state.setOnClickListener(v->open.run());
   TextView close=action("×","Tutup "+(t.title==null?"tab":t.title),()->{closeTab(t);renderTabManager();});bar.addView(close,dp(44),dp(44));
   FrameLayout sample=new FrameLayout(this);sample.setBackground(shape(soft,10));sample.setClipToOutline(true);
   LinearLayout.LayoutParams previewParams=new LinearLayout.LayoutParams(-1,dp(158));previewParams.setMargins(dp(6),0,dp(6),0);card.addView(sample,previewParams);
@@ -641,7 +689,9 @@ public final class GeckoBrowser extends Activity {
     t.pagePort=port;t.reply=null;
     port.setDelegate(new WebExtension.PortDelegate(){
      @Override public void onPortMessage(Object message,WebExtension.Port src){
-      if(disposed||t!=active||paused||src!=t.pagePort||t.reply==null||!(message instanceof JSONObject))return;
+      if(disposed||t!=active||paused||src!=t.pagePort||!(message instanceof JSONObject))return;
+      if("siteIcon".equals(((JSONObject)message).optString("type"))){receiveIcon(t,src,(JSONObject)message);return;}
+      if(t.reply==null)return;
       JSONObject o=(JSONObject)message;
       if(!"reply".equals(o.optString("type"))||o.optInt("id",-1)!=t.requestId)return;
       if(!BrowserPolicy.origin(t.url).equals(BrowserPolicy.origin(src.sender.url))){t.reply=null;return;}
@@ -649,6 +699,9 @@ public final class GeckoBrowser extends Activity {
      }
      @Override public void onDisconnect(WebExtension.Port p){if(p==t.pagePort){t.pagePort=null;t.reply=null;}}
     });
+    if(t==active&&!t.priv&&!t.home&&!paused&&icons.get(BrowserPolicy.origin(sender.url))==null){
+     try{port.postMessage(new JSONObject().put("type","readIcon"));}catch(Exception ignored){}
+    }
    }
   },"lajuPage");
  }
@@ -727,9 +780,9 @@ public final class GeckoBrowser extends Activity {
   if(t.protection!=enabled){t.protection=enabled;t.session.getSettings().setUseTrackingProtection(enabled);}
  }
  private void protection(){
-  if(active==null)return;Tab t=active;String host=BrowserPolicy.host(t.url);
+  if(active==null)return;Tab t=active;String host=BrowserPolicy.host(shownUrl(t));
   ScrollView sc=new ScrollView(this);LinearLayout body=column();body.setPadding(dp(20),dp(8),dp(20),dp(12));sc.addView(body);
-  TextView message=new TextView(this);message.setText((t.secure?"Koneksi HTTPS aman":"Keamanan koneksi belum terverifikasi")+"\n"+(host.isEmpty()?"Beranda":host)+"\n\n"+filter.status(t.priv)+"\n"+filter.count()+" permintaan jaringan diblokir (sejak browser berjalan)\n"+t.blocked+" navigasi/frame ditahan di tab ini\n"+t.geckoBlocked+" peristiwa pemblokiran oleh Gecko di tab ini\nDNS: "+dnsMode().label);body.addView(message);
+  TextView message=new TextView(this);message.setText((t.home?"Perlindungan browser":t.secure?"Koneksi HTTPS aman":"Keamanan koneksi belum terverifikasi")+"\n"+(host.isEmpty()?"Beranda":host)+"\n\n"+filter.status(t.priv)+"\n"+filter.count()+" permintaan jaringan diblokir (sejak browser berjalan)\n"+t.blocked+" navigasi/frame ditahan di tab ini\n"+t.geckoBlocked+" peristiwa pemblokiran oleh Gecko di tab ini\nDNS: "+dnsMode().label);body.addView(message);
   CheckBox enabled=new CheckBox(this);enabled.setText("AdBlock & perlindungan tracker");enabled.setChecked(filter.enabled());body.addView(enabled);
   CheckBox strict=new CheckBox(this);strict.setText("Cegah pengalihan & pop-up paksa (ketat)");strict.setChecked(filter.strict());body.addView(strict);
   TextView strictNote=new TextView(this);strictNote.setText("Tautan lintas situs yang belum dikenal meminta izin; pengalihan otomatis tanpa interaksi ditahan. Izin sekali tidak mengubah pengecualian.");body.addView(strictNote);
@@ -831,7 +884,7 @@ public final class GeckoBrowser extends Activity {
   new AlertDialog.Builder(this).setTitle("Mesin pencari").setSingleChoiceItems(new String[]{"Google","DuckDuckGo"},prefs.getBoolean("duck",false)?1:0,(x,j)->{prefs.edit().putBoolean("duck",j==1).apply();x.dismiss();}).setNegativeButton("Tutup",null).show();
  }
  private void menuRow(LinearLayout body,String name,String detail,int icon,boolean enabled,Runnable work){
-  LinearLayout line=row();line.setMinimumHeight(dp(58));line.setPadding(dp(12),dp(8),dp(12),dp(8));
+  LinearLayout line=row();line.setMinimumHeight(dp(50));line.setPadding(dp(12),dp(8),dp(12),dp(8));
   line.addView(new Symbol(this,icon,enabled?fg:muted),dp(24),dp(24));
   LinearLayout words=column();words.setPadding(dp(16),0,dp(10),0);line.addView(words,new LinearLayout.LayoutParams(0,-2,1));
   words.addView(label(name,16,enabled?fg:muted));if(!detail.isEmpty())words.addView(label(detail,12,muted));
@@ -853,29 +906,40 @@ public final class GeckoBrowser extends Activity {
   restore.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("restore24",on).apply();if(!on)store.edit().remove("tabs").remove("active").apply();else persist();});
   TextView disclaimer=label("Pemulihan menyimpan alamat tanpa parameter, bukan salinan sesi login atau halaman privat.",13,muted);disclaimer.setPadding(dp(12),0,dp(12),dp(12));body.addView(disclaimer);
  }
+ private void quickTool(LinearLayout tools,int icon,String text,Runnable run){
+  LinearLayout item=column();item.setGravity(Gravity.CENTER);item.setBackground(shape(soft,14));item.setOnClickListener(v->run.run());item.addView(new Symbol(this,icon,accent),dp(24),dp(24));
+  TextView title=label(text,12,fg);title.setPadding(0,dp(5),0,0);title.setGravity(Gravity.CENTER);item.addView(title,-1,-2);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(3),0,dp(3),0);tools.addView(item,lp);
+ }
  private void menu(){
   if(active==null)return;hideKeyboard();Tab t=active;boolean site=!t.home&&BrowserPolicy.https(t.url);
   Dialog dialog=new Dialog(this);LinearLayout panel=column();panel.setBackground(shape(bg,20));panel.setPadding(dp(12),dp(8),dp(12),dp(8));
   LinearLayout head=row();TextView title=label("Browser",21,fg);title.setTypeface(null,Typeface.BOLD);title.setPadding(dp(12),0,0,0);head.addView(title,new LinearLayout.LayoutParams(0,-2,1));head.addView(action("×","Tutup menu",dialog::dismiss),dp(48),dp(48));panel.addView(head,-1,dp(52));
   ScrollView sc=new ScrollView(this);LinearLayout body=column();sc.addView(body);panel.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+  boolean ready=site&&t.error.isEmpty()&&!t.loading;
+  if(ready){
+   LinearLayout tools=row();body.addView(tools,-1,dp(78));
+   quickTool(tools,13,"SmartLink",()->{dialog.dismiss();scanPage(false);});
+   quickTool(tools,7,"Media",()->{dialog.dismiss();scanPage(true);});
+   if(!t.priv)quickTool(tools,26,"Simpan",()->{dialog.dismiss();saveCurrentBookmark();});
+   quickTool(tools,16,"Cari teks",()->{dialog.dismiss();showFind();});
+  }
   menuRow(body,"Tab baru","",14,true,()->{dialog.dismiss();addTab(false,"",true);});
   menuRow(body,"Tab privat baru","",23,true,()->{dialog.dismiss();addTab(true,"",true);});
+  if(!t.priv){
+   menuRow(body,"Bookmark","",26,true,()->{dialog.dismiss();listSaved("marks","Bookmark");});
+   menuRow(body,"Riwayat","",24,true,()->{dialog.dismiss();listSaved("history","Riwayat");});
+   if(!recentlyClosed.isEmpty())
   menuRow(body,"Buka kembali tab","Tab biasa yang baru ditutup",20,!t.priv&&!recentlyClosed.isEmpty(),()->{dialog.dismiss();if(tabs.size()<MAX_TABS&&!recentlyClosed.isEmpty())addTab(false,recentlyClosed.removeFirst(),true);else toast("Tutup satu tab dahulu");});
-  menuSection(body,"Halaman");
-  menuRow(body,"Cari dalam halaman","",16,site&&t.error.isEmpty(),()->{dialog.dismiss();showFind();});
-  menuRow(body,t.desktop?"Situs seluler":"Situs desktop","",0,site,()->{dialog.dismiss();t.desktop=!t.desktop;t.session.getSettings().setUserAgentMode(t.desktop?GeckoSessionSettings.USER_AGENT_MODE_DESKTOP:GeckoSessionSettings.USER_AGENT_MODE_MOBILE);t.session.getSettings().setViewportMode(t.desktop?GeckoSessionSettings.VIEWPORT_MODE_DESKTOP:GeckoSessionSettings.VIEWPORT_MODE_MOBILE);t.session.reload();persist();});
-  menuRow(body,"Bagikan halaman","",17,site,()->{dialog.dismiss();startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,t.url),"Bagikan"));});
-  menuRow(body,"Salin alamat","",17,site,()->{dialog.dismiss();getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Alamat",t.url));toast("Alamat disalin");});
-  menuRow(body,"Simpan / edit bookmark","",14,site&&!t.priv,()->{dialog.dismiss();saveCurrentBookmark();});
-  menuSection(body,"Koleksi dan unduhan");
-  menuRow(body,"Bookmark","",0,!t.priv,()->{dialog.dismiss();listSaved("marks","Bookmark");});
-  menuRow(body,"Riwayat","",24,!t.priv,()->{dialog.dismiss();listSaved("history","Riwayat");});
-  menuRow(body,"Unduh tautan","",2,site,()->{dialog.dismiss();leave(t.url);});
-  menuRow(body,"SmartLink","Cari file pada halaman",16,site,()->{dialog.dismiss();scanPage(false);});
-  menuRow(body,"Kontrol media","",7,site,()->{dialog.dismiss();scanPage(true);});
-  menuSection(body,"Perlindungan");
-  menuRow(body,"Pengaturan browser","DNS, mesin pencari, sesi dan AdBlock",21,true,()->{dialog.dismiss();browserSettings();});
-  dialog.setContentView(panel);dialog.show();android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setGravity(Gravity.BOTTOM);w.setLayout(-1,Math.min(dp(680),(int)(getResources().getDisplayMetrics().heightPixels*.82)));if(t.priv)w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);}
+  }
+  if(site){
+   menuRow(body,"Salin alamat","",29,true,()->{dialog.dismiss();getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Alamat",t.url));toast("Alamat disalin");});
+   menuRow(body,"Bagikan halaman","",27,true,()->{dialog.dismiss();startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,t.url),"Bagikan"));});
+   menuRow(body,"Unduh tautan","",2,true,()->{dialog.dismiss();leave(t.url);});
+  menuRow(body,t.desktop?"Situs seluler":"Situs desktop","",28,site,()->{dialog.dismiss();t.desktop=!t.desktop;t.session.getSettings().setUserAgentMode(t.desktop?GeckoSessionSettings.USER_AGENT_MODE_DESKTOP:GeckoSessionSettings.USER_AGENT_MODE_MOBILE);t.session.getSettings().setViewportMode(t.desktop?GeckoSessionSettings.VIEWPORT_MODE_DESKTOP:GeckoSessionSettings.VIEWPORT_MODE_MOBILE);t.session.reload();persist();});
+  }
+  menuRow(body,"Pengaturan browser","",15,true,()->{dialog.dismiss();browserSettings();});
+  dialog.setContentView(panel);dialog.show();android.view.Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setGravity(Gravity.BOTTOM);w.setLayout(-1,Math.min(dp(site?660:recentlyClosed.isEmpty()?370:450),(int)(getResources().getDisplayMetrics().heightPixels*.82)));if(t.priv)w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);}
  }
  private JSONArray readArray(String key){try{return new JSONArray(store.getString(key,"[]"));}catch(Exception e){return new JSONArray();}}
  private void remember(Tab t){if(!t.priv&&!t.home&&BrowserPolicy.https(t.url))saveEntry(t,"history",200);}
@@ -887,10 +951,10 @@ public final class GeckoBrowser extends Activity {
  }
  private void editBookmark(JSONObject existing,String address,String original,Runnable done){
   if(active==null||active.priv)return;
-  String url=BrowserWorkspace.stored(false,address);if(url.isEmpty())return;
+  String url=BrowserWorkspace.bookmark(address);if(url.isEmpty())return;
   LinearLayout fields=column();fields.setPadding(dp(20),dp(12),dp(20),0);
   EditText title=input("Nama bookmark"),folder=input("Folder (opsional)");title.setText(existing==null?original:existing.optString("title",original));folder.setText(existing==null?"":existing.optString("folder"));fields.addView(title,-1,dp(52));fields.addView(folder,-1,dp(52));
-  TextView note=label("Alamat disimpan tanpa parameter dan fragmen:\n"+url,12,muted);note.setPadding(0,dp(12),0,dp(8));fields.addView(note);
+  TextView note=label("Alamat yang akan disimpan:\n"+url,12,muted);note.setPadding(0,dp(12),0,dp(8));fields.addView(note);
   new AlertDialog.Builder(this).setTitle(existing==null?"Simpan bookmark":"Edit bookmark").setView(fields).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,i)->{
     try{String n=BrowserWorkspace.clean(title.getText().toString(),140),f=BrowserWorkspace.clean(folder.getText().toString(),60);if(n.isEmpty())n=BrowserPolicy.host(url);JSONArray next=new JSONArray();next.put(new JSONObject().put("title",n).put("url",url).put("folder",f).put("time",System.currentTimeMillis()));
     JSONArray old=readArray("marks");for(int j=0;j<old.length()&&next.length()<200;j++){JSONObject obj=old.optJSONObject(j);if(obj!=null&&!url.equals(obj.optString("url")))next.put(obj);}store.edit().putString("marks",next.toString()).apply();toast("Bookmark disimpan");done.run();}catch(JSONException ignored){}
@@ -898,7 +962,7 @@ public final class GeckoBrowser extends Activity {
  }
  private void saveCurrentBookmark(){
   if(active==null||active.priv||active.home||!BrowserPolicy.https(active.url)){toast("Buka halaman biasa terlebih dahulu");return;}
-  String url=BrowserWorkspace.stored(false,active.url);JSONArray a=readArray("marks");JSONObject existing=null;for(int i=0;i<a.length();i++){JSONObject item=a.optJSONObject(i);if(item!=null&&url.equals(item.optString("url"))){existing=item;break;}}
+  String url=BrowserWorkspace.bookmark(active.url);JSONArray a=readArray("marks");JSONObject existing=null;for(int i=0;i<a.length();i++){JSONObject item=a.optJSONObject(i);if(item!=null&&url.equals(item.optString("url"))){existing=item;break;}}
   editBookmark(existing,url,shownTitle(active),()->{});
  }
  private void removeSaved(String key,String url){
@@ -945,7 +1009,7 @@ public final class GeckoBrowser extends Activity {
    clear.setEnabled(entries.length()>0);clear.setAlpha(entries.length()>0?1f:.4f);
   }};
   watch(search,q->render.run());render.run();
-  clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Hapus semua "+title.toLowerCase(Locale.ROOT)+"?").setMessage(marks?"Semua bookmark dan folder akan dihapus.":"Riwayat Laju dihapus. Cookie dan sesi website tidak terpengaruh.").setNegativeButton("Batal",null).setPositiveButton("Hapus",(d,i)->{store.edit().remove(key).apply();render.run();redrawHome();}).show());
+  clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Hapus semua "+title.toLowerCase(Locale.ROOT)+"?").setMessage(marks?"Semua bookmark dan folder akan dihapus.":"Riwayat Laju dihapus. Cookie dan sesi website tidak terpengaruh.").setNegativeButton("Batal",null).setPositiveButton("Hapus",(d,i)->{store.edit().remove(key).apply();if(!marks){recentlyClosed.clear();icons.evictAll();}render.run();redrawHome();}).show());
  }
  private void persist(){
   if(tabs.isEmpty()||!prefs.getBoolean("restore24",true))return;
@@ -969,4 +1033,3 @@ public final class GeckoBrowser extends Activity {
  @Override protected void onResume(){super.onResume();paused=false;if(filter!=null){filter.reloadPreferences();for(Tab t:tabs){t.session.getSettings().setAllowJavascript(prefs.getBoolean("js24",true));updateProtection(t);}}sync();}
  @Override protected void onDestroy(){persist();disposed=true;closeFind();if(tabManager!=null)tabManager.dismiss();if(Build.VERSION.SDK_INT>=33&&systemBack!=null)getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(systemBack);finishNavigation(false);filter.detach();ui.removeCallbacksAndMessages(null);cancelFile();if(page!=null&&page.getSession()!=null)page.releaseSession();for(Tab t:tabs)if(t.session.isOpen())t.session.close();tabs.clear();super.onDestroy();}
 }
-

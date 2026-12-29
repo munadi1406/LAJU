@@ -21,6 +21,16 @@ final class BrowserWorkspace {
   for(String v:values)if(v!=null&&v.toLowerCase(Locale.ROOT).contains(q))return true;
   return false;
  }
+ static int swipe(float dx,float dy,int threshold){return Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy)*1.5f?(dx<0?1:-1):0;}
+ static String bookmark(String raw){
+  String base=stored(false,raw);if(base.isEmpty())return "";
+  String host=BrowserPolicy.host(raw);
+  if((host.equals("youtube.com")||host.equals("www.youtube.com")||host.equals("m.youtube.com"))&&base.equals("https://"+host+"/watch")){
+   String q=java.net.URI.create(raw).getRawQuery();
+   if(q!=null)for(String part:q.split("&"))if(part.matches("v=[a-zA-Z0-9_-]{11}"))return base+"?"+part;
+  }
+  return base;
+ }
  static String stored(boolean privateMode,String url){return privateMode?"":BrowserPolicy.persistedUrl(url);}
  static boolean capture(boolean privateMode,boolean home,boolean loading,boolean active,boolean visible){
   return !privateMode&&!home&&!loading&&active&&visible;

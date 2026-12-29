@@ -12,6 +12,10 @@ class TestBrowserWorkspace {
   if(!BrowserWorkspace.matches("EXAMPLE","Title",u)||BrowserWorkspace.matches("other","Title",u))throw new AssertionError();
   if(BrowserWorkspace.capture(true,false,false,true,true)||BrowserWorkspace.capture(false,true,false,true,true)||BrowserWorkspace.capture(false,false,false,false,true)||!BrowserWorkspace.capture(false,false,false,true,true))throw new AssertionError();
   eq("E",BrowserWorkspace.monogram("https://www.example.org"));
+  eq("https://www.youtube.com/watch?v=abcdefghijk",BrowserWorkspace.bookmark("https://www.youtube.com/watch?token=private&v=abcdefghijk&ref=x#form"));
+  eq("https://example.com/watch",BrowserWorkspace.bookmark("https://example.com/watch?v=abcdefghijk"));
+  eq("",BrowserWorkspace.bookmark("http://example.com/"));
+  if(BrowserWorkspace.swipe(-60,5,42)!=1||BrowserWorkspace.swipe(50,44,42)!=0||BrowserWorkspace.swipe(50,0,42)!=-1||BrowserWorkspace.swipe(15,0,42)!=0)throw new AssertionError();
   System.out.println("Browser workspace rules PASS");
  }
  static void eq(String a,String b){if(!a.equals(b))throw new AssertionError(a+" != "+b);}

@@ -35,6 +35,11 @@ class Symbol extends View {
    case 23:lines(c,2,11,22,11);lines(c,5,11,8,4,12,5,16,4,19,11);c.drawCircle(7,17,3,p);c.drawCircle(17,17,3,p);lines(c,10,17,14,17);break;
    case 24:c.drawArc(3,3,21,21,185,321,false,p);lines(c,2,4,3,11,9,10);lines(c,12,7,12,12,16,14);break;
    case 25:rect(c,9,2,15,14);c.drawArc(5,4,19,18,0,180,false,p);lines(c,12,18,12,22);break;
+   case 26:lines(c,5,3,19,3,19,21,12,16,5,21,5,3);break;
+   case 27:c.drawCircle(5,12,2.5f,p);c.drawCircle(18,5,2.5f,p);c.drawCircle(18,19,2.5f,p);lines(c,7,11,16,6);lines(c,7,13,16,18);break;
+   case 28:rect(c,2,4,22,17);lines(c,12,17,12,21);lines(c,7,21,17,21);break;
+   case 29:rect(c,8,8,21,21);lines(c,5,16,3,16,3,3,16,3,16,5);break;
+   case 30:lines(c,12,2,21,6,20,15,17,19,12,22,7,19,4,15,3,6,12,2);lines(c,4,3,20,21);break;
    default:c.drawCircle(12,12,4,p);c.drawCircle(12,12,8,p);for(int i=0;i<8;i++){lines(c,12,2,12,4);c.rotate(45,12,12);}
   }
  }

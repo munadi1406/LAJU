@@ -28,7 +28,29 @@
     for(const a of Array.from(document.querySelectorAll("a[href]")).slice(0,1000)) add(a.href,a.textContent);
     return {files,media:list.map(description)};
   }
+  async function readIcon(channel) {
+    // Only a fixed, same-origin icon, requested by a foreground normal tab.
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),3500);
+    try {
+      const url=new URL("/favicon.ico",location.origin);
+      if(url.protocol!=="https:")return;
+      const res=await fetch(url.href,{credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:controller.signal});
+      if(!res.ok||!res.body||Number(res.headers.get("content-length"))>131072)return;
+      const reader=res.body.getReader(),parts=[];let length=0;
+      while(true){
+        const {value,done}=await reader.read();if(done)break;
+        length+=value.byteLength;if(length>131072){await reader.cancel();return;}parts.push(value);
+      }
+      const image=await createImageBitmap(new Blob(parts,{type:res.headers.get("content-type")||"image/x-icon"}),{resizeWidth:48,resizeHeight:48});
+      const canvas=document.createElement("canvas");canvas.width=canvas.height=48;
+      try {canvas.getContext("2d").drawImage(image,0,0,48,48);} finally {image.close();}
+      const png=canvas.toDataURL("image/png").split(",")[1];
+      if(channel===port&&png&&png.length<=20000)channel.postMessage({type:"siteIcon",png});
+    } catch (_) {} finally {clearTimeout(timeout);controller.abort();}
+  }
   function handle(m) {
+    if(m&&m.type==="readIcon"){readIcon(port).catch(()=>{});return;}
     if (!m || !Number.isInteger(m.id)) return;
     let response={type:"reply",id:m.id,ok:false};
     try {
