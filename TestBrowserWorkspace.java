@@ -16,6 +16,11 @@ class TestBrowserWorkspace {
   eq("https://example.com/watch",BrowserWorkspace.bookmark("https://example.com/watch?v=abcdefghijk"));
   eq("",BrowserWorkspace.bookmark("http://example.com/"));
   if(BrowserWorkspace.swipe(-60,5,42)!=1||BrowserWorkspace.swipe(50,44,42)!=0||BrowserWorkspace.swipe(50,0,42)!=-1||BrowserWorkspace.swipe(15,0,42)!=0)throw new AssertionError();
+  BrowserWorkspace.Trail<String> trail=new BrowserWorkspace.Trail<>();
+  trail.visit("A","C");trail.visit("C","B");eq("C",trail.previous());eq("C",trail.pop());eq("A",trail.pop());
+  if(trail.previous()!=null)throw new AssertionError("back loop");
+  trail.visit("B","C");trail.visit("C","A");trail.visit("A","B");trail.forget("A");eq("C",trail.pop());
+  trail.restore("B");trail.restore("B");eq("B",trail.pop());if(trail.pop()!=null)throw new AssertionError("duplicate tab");
   System.out.println("Browser workspace rules PASS");
  }
  static void eq(String a,String b){if(!a.equals(b))throw new AssertionError(a+" != "+b);}

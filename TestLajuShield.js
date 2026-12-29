@@ -86,6 +86,13 @@ async function main(){
  handler({type:"media",id:3,index:0,action:"subtitle",value:0});assert.equal(tracks[0].mode,"showing");assert.equal(tracks[1].mode,"disabled");
  handler({type:"media",id:4,index:0,action:"seek",value:10});assert.equal(vid.currentTime,30);
  handler({type:"media",id:5,index:0,action:"speed",value:99});assert.equal(replies[4].ok,false);
+ assert.equal(replies[0].media[0].video,true);
+ handler({type:"media",id:7,index:0,action:"fullscreen"});assert.equal(replies.at(-1).ok,false);
+ let tap,started=0,changed;
+ Object.assign(cc.document,{fullscreenEnabled:true,body:{appendChild:()=>{}},createElement:()=>({style:{},addEventListener:(_,fn)=>tap=fn,remove:()=>{}}),addEventListener:(_,fn)=>changed=fn,removeEventListener:()=>{}});
+ cc.clearTimeout=clearTimeout;vid.controls=false;vid.requestFullscreen=async()=>{started++;};
+ handler({type:"media",id:8,index:0,action:"fullscreen"});assert.equal(replies.at(-1).ok,true);
+ tap({isTrusted:false});assert.equal(started,0);tap({isTrusted:true,preventDefault(){},stopPropagation(){}});assert.equal(started,1);assert.equal(vid.controls,true);changed();assert.equal(vid.controls,false);
  vid.isConnected=false;handler({type:"media",id:6,index:0,action:"speed",value:1});assert.equal(replies[5].ok,false);
  console.log("Laju Shield: domain rules, network, exceptions, cosmetic and media bridge OK ("+rules.size+" hosts)");
 }

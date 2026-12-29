@@ -61,7 +61,7 @@ for (group,name,version),items in sorted(groups.items()):
          'declared_licenses':declarations,'poms':list(poms.values()),
          'license_review':'POM declaration only' if declarations else 'UNKNOWN/inherited; manual resolution required'})
 bom={'bomFormat':'CycloneDX','specVersion':'1.5','version':1,
-     'metadata':{'timestamp':datetime.now(timezone.utc).isoformat(),'component':{'type':'application','name':'Laju FOSS','version':'26.0-FOSS-browser-beta2'}},
+     'metadata':{'timestamp':datetime.now(timezone.utc).isoformat(),'component':{'type':'application','name':'Laju FOSS','version':'26.0-FOSS-browser-beta3'}},
      'components':components}
 (dest/'sbom.cdx.json').write_text(json.dumps(bom,indent=2))
 (dest/'license-evidence.json').write_text(json.dumps(evidence,indent=2))

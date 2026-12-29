@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Laju Shield",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Local ad and tracker filtering and user-requested media tools.",
   "browser_specific_settings": {"gecko": {"id": "shield@laju.axelia"}},
   "permissions": ["webRequest", "webRequestBlocking", "tabs", "storage", "nativeMessaging", "geckoViewAddons", "nativeMessagingFromContent", "<all_urls>"],

@@ -21,6 +21,20 @@ final class BrowserWorkspace {
   for(String v:values)if(v!=null&&v.toLowerCase(Locale.ROOT).contains(q))return true;
   return false;
  }
+ // Most recent first. A back operation consumes its target instead of pushing the current tab again.
+ static final class Trail<T>{
+  private final java.util.ArrayList<T> entries=new java.util.ArrayList<>();
+  void visit(T leaving,T arriving){
+   if(leaving==arriving)return;
+   entries.remove(arriving);
+   if(leaving!=null){entries.remove(leaving);entries.add(0,leaving);}
+  }
+  void forget(T tab){entries.remove(tab);}
+  T previous(){return entries.isEmpty()?null:entries.get(0);}
+  T pop(){return entries.isEmpty()?null:entries.remove(0);}
+  int rank(T tab){return entries.indexOf(tab);}
+  void restore(T tab){if(!entries.contains(tab))entries.add(tab);}
+ }
  static int swipe(float dx,float dy,int threshold){return Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy)*1.5f?(dx<0?1:-1):0;}
  static String bookmark(String raw){
   String base=stored(false,raw);if(base.isEmpty())return "";
